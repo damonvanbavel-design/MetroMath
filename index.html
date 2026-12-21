@@ -191,6 +191,7 @@ svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
 .fb.good{border-color:var(--ok);background:#EAF4EC}.fb.bad{border-color:var(--bad);background:#FBEDEA}.fb.meh{border-color:#C9A200;background:#FBF4D9}
 .fb h3{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
 .fb p{margin:6px 0}
+.fb .note{font-size:14px;color:var(--ink2)}
 .fb .xp{font-family:var(--mono);font-size:13px;color:var(--ink2)}
 .sol{margin-top:12px;border-top:1px solid var(--ink)}
 .sol>div{padding:8px 0;border-bottom:1px solid var(--rule);font-size:19px}
@@ -2038,7 +2039,7 @@ function touchStreak() {
   if (S.last === t) return;
   const g = S.last ? dayDiff(S.last, t) : null;
   if (g === 1) S.count++;
-  else if (g === 2 && S.tickets > 0) { S.tickets--; S.count++; toast('Vertragingskaartje gebruikt. Je reeks blijft staan.'); }
+  else if (g === 2 && S.tickets > 0) { S.tickets--; S.count++; toast('Je miste gisteren, maar je vrije dag van deze week houdt je reeks in stand.'); }
   else S.count = 1;
   S.last = t;
   if (S.count > 1) toast(`${S.count} dagen op rij gereisd`);
@@ -2086,6 +2087,7 @@ function unlocked(s) {
 }
 function needsReview(id) { const s = ss(id); if (s.m < 60 || !s.last) return false; const days = (Date.now() - s.last) / 864e5; return days > (s.m >= 90 ? 7 : s.m >= 80 ? 4 : 2); }
 function updM(id, ok, hints, lv) { const s = ss(id); s.n++; s.last = Date.now(); if (ok) { s.ok++; s.m = Math.min(100, s.m + (hints ? 3 : 4 + lv * 2)); } else s.m = Math.max(0, s.m - 5); }
+const weakest = n => { const w = [...LINES[n].learn].sort((a, b) => ss(a.id).m - ss(b.id).m).slice(0, 2).map(x => x.name); return w.length > 1 ? `${w[0]} en ${w[1]}` : w[0]; };
 const mastered = L => L.learn.filter(s => ss(s.id).m >= 80).length;
 
 /* ============ Hulp ============ */
@@ -2177,13 +2179,13 @@ home() {
     <b>${r.name}</b><span class="num">${st.xp} XP</span>
     <div class="track"><i style="width:${r.pct}%"></i></div>
     <span class="mono muted">${r.next ? `nog ${r.next[1] - st.xp} XP tot ${r.next[0].toLowerCase()}` : 'hoogste rang'}</span>
-    <span class="num">${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij${tickets ? ' · 1 kaartje' : ''}</span>
+    <span class="num">${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij${tickets ? ' · 1 vrije dag' : ''}</span>
   </section>
   <button class="band" data-a="ritpick"><span class="bullet b${cur.n}">${cur.n}</span><span class="t">Start treinrit<small>De app kiest wat je nu moet oefenen</small></span><span class="arr">${ICON.arrow}</span></button>
   <div class="list" style="border-top:0">
-    <button class="li" data-a="line" data-arg="${cur.n}"><span class="t">Verder op Lijn ${cur.n} <small>${cur.name}</small></span><span class="mono">${mastered(cur)}/${cur.learn.length}</span></button>
+    <button class="li" data-a="line" data-arg="${cur.n}"><span class="t">Verder op Lijn ${cur.n} <small>${cur.name}</small></span><span class="mono">${mastered(cur)} van ${cur.learn.length} beheerst</span></button>
     <button class="li" data-a="sprint"><span class="t">Sprint <small>60 seconden snel rekenen</small></span><span class="mono">record ${st.best.sprint}</span></button>
-    <button class="li" data-a="notes"><span class="t">Notitieboek <small>jouw eigen uitleg</small></span><span class="mono">${Object.values(st.notes).filter(Boolean).length} / ${LEARN.length}</span></button>
+    <button class="li" data-a="notes"><span class="t">Notitieboek <small>jouw eigen uitleg</small></span><span class="mono">${Object.values(st.notes).filter(Boolean).length} van ${LEARN.length}</span></button>
   </div>
   <div class="sect"><h2>Netkaart</h2><span class="mono muted">${done} van ${LEARN.length} stations beheerst</span></div>
   <div class="map">${netSVG()}</div>
@@ -2211,7 +2213,7 @@ station() {
     <p>Je krijgt vragen op het hoogste niveau, uit alle ${LINES[n].learn.length} stations van deze lijn door elkaar. Hints mogen. De uitwerking zie je na elke vraag.</p>
     <p>Twijfel je over een onderwerp? Kijk dan eerst nog even naar het spiekbriefje van dat station.</p>
     ${won ? '<p class="muted">Je hebt deze eindbaas al verslagen. Lukt het nog een keer?</p>' : ''}</div>
-    <div class="row"><button class="btn" data-a="boss" data-arg="${n}">Uitdaging aannemen</button></div>`; }
+    <div class="row"><button class="btn" data-a="boss" data-arg="${n}">Start de eindbaas: 8 vragen</button></div>`; }
   const m = ss(s.id).m, tab = VIEW.tab || 'uitleg';
   let body = '';
   if (tab === 'overzicht') {
@@ -2269,7 +2271,7 @@ practice() {
   if (S.mode === 'rit') top = sign(cs.name, `treinrit · ${S.correct}/${S.count} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
   else if (S.mode === 'sprint') top = sign('Sprint', `${S.correct} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`) + `<div class="progress"><i id="sprintbar" style="width:100%"></i></div>`;
   else if (S.mode === 'boss') top = sign(LINES[S.line].boss.name, `eindbaas · vraag ${S.count + 1} van 8`, close, `<span class="num">${S.correct} goed</span>`, S.line) + prog(S.count / 8 * 100, S.line);
-  else top = sign(cs.name, `station ${CODE[S.cur]} · ${ss(S.cur).m}%`, close, `<span class="num">+${S.xp} XP</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
+  else top = sign(cs.name, `station ${CODE[S.cur]} · ${ss(S.cur).m}% beheerst`, close, `<span class="num" aria-label="${S.xp} XP verdiend deze sessie">+${S.xp} XP</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
   if (S.levelUp) return top + levelUpView();
   if (q.kind === 'mc') return top + mcView(q);
   if (q.kind === 'choice') return top + choiceView(q);
@@ -2346,12 +2348,12 @@ function levelUpView() {
 function feedbackView() {
   const q = S.q;
   const solHtml = `<div class="sol"><div>${q.html}</div>${q.sol.map(x => `<div>${x.eq}${x.why ? `<span class="why">${x.why}</span>` : ''}</div>`).join('')}</div>`;
-  if (S.phase === 'wrong1') return `<div role="status" class="fb meh"><h3>Nog niet.</h3><p>${S.msg || 'Probeer het nog een keer, eventueel met een hint.'}</p>
-    <div class="row"><button class="btn" data-a="retry">Opnieuw</button><button class="btn line" data-a="showSol">Uitwerking</button></div></div>`;
+  if (S.phase === 'wrong1') return `<div role="status" class="fb meh"><h3>Nog niet goed.</h3><p>${S.msg || 'Kijk je berekening nog eens na, of neem een hint.'}</p><p class="note">Je hebt nog één poging.</p>
+    <div class="row"><button class="btn" data-a="retry">Probeer opnieuw</button><button class="btn line" data-a="showSol">Toon uitwerking</button></div><p class="note" style="margin-top:10px">De uitwerking bekijken telt als fout antwoord.</p></div>`;
   if (S.lastOk) return `<div role="status" class="fb good"><h3>${S.praise}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>
     ${S.showSol ? solHtml : ''}<div class="row">${S.showSol ? '' : '<button class="btn line" data-a="toggleSol">Uitwerking</button>'}<button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`;
   return `<div role="status" class="fb bad"><h3>Het antwoord is ${ansHTML(q)}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}${solHtml}
-    <p class="xp" style="margin-top:10px">Deze vraag komt later terug.</p><div class="row"><button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`;
+    <p class="note" style="margin-top:10px">Dit soort vraag krijg je binnenkort opnieuw, zodat je het kunt oefenen.</p><div class="row"><button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`;
 }
 const toolsHTML = () => `<div class="tools"><button data-a="hint" ${S.hints.length >= 3 ? 'disabled' : ''}>Hint ${S.hints.length}/3</button><button data-a="sheet">Uitleg</button><button data-a="pad">Kladblok</button></div>`;
 function choiceView(q) {
@@ -2406,9 +2408,9 @@ function submit() {
   if (S.phase !== 'ask') return;
   if (!S.input) { toast('Typ eerst je antwoord met de toetsen'); return; }
   const q = S.q, res = judge(q, S.input);
-  if (!res) { toast('Typ een getal, zoals −3, 2,5 of 3/4'); return; }
+  if (!res) { toast('Dit antwoord kan ik niet lezen. Typ één getal, zoals −3, 2,5 of 3/4.'); return; }
   if (S.mode === 'sprint') {
-    if (res.ok) { S.correct++; S.xp += 2; st.xp += 2; } else toast(`Dat was ${ansHTML(q)}`);
+    if (res.ok) { S.correct++; S.xp += 2; st.xp += 2; } else toast(`Niet goed. Het antwoord was ${ansHTML(q)}`);
     S.count++; nextQ(); render(); return;
   }
   if (res.ok) { S.msg = res.msg || ''; finishQ(true); }
@@ -2421,7 +2423,7 @@ function submit() {
   }
   render();
 }
-function timeLeft() { if (!S.end) return S.mode === 'rit' ? 'vrij' : ''; const t = Math.max(0, Math.ceil((S.end - Date.now()) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+function timeLeft() { if (!S.end) return S.mode === 'rit' ? 'geen timer' : ''; const t = Math.max(0, Math.ceil((S.end - Date.now()) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
 function startTimer() {
   clearInterval(timerId);
   if (!S.end) return;
@@ -2429,7 +2431,7 @@ function startTimer() {
   timerId = setInterval(() => {
     const el = document.getElementById('timer'); if (el) el.textContent = timeLeft();
     const bar = document.getElementById('sprintbar'); if (bar) bar.style.width = Math.max(0, (S.end - Date.now()) / total * 100) + '%';
-    if (Date.now() >= S.end) { if (S.mode === 'sprint') { clearInterval(timerId); endSession(); } else if (el) el.textContent = 'laatste'; }
+    if (Date.now() >= S.end) { if (S.mode === 'sprint') { clearInterval(timerId); endSession(); } else if (el) el.textContent = 'laatste vraag'; }
   }, 250);
 }
 function endSession() {
@@ -2441,10 +2443,10 @@ function endSession() {
   } else if (s.mode === 'boss') {
     const n = s.line, won = s.correct >= 6, first = won && !st.boss[n]; if (first) { st.boss[n] = true; addXP(200); }
     res = { title: won ? 'Eindbaas verslagen' : 'Nog niet verslagen', sub: LINES[n].boss.name.toLowerCase(), big: `${s.correct}/8`,
-      msg: won ? (n < 6 ? `Lijn ${n} is klaar.${first ? ` <b>Lijn ${n + 1} · ${LINES[n + 1].name}</b> is nu open.` : ''}` : 'Je hebt alle lijnen gehaald. Eindbestemming bereikt: HAVO wiskunde B.') : 'Oefen de stations met een lage score of de melding herhalen, en probeer het daarna opnieuw.', n: s.count, ok: s.correct, xp: s.xp, next: won && n < 6 ? n + 1 : null };
+      msg: won ? (n < 6 ? `Lijn ${n} is klaar.${first ? ` <b>Lijn ${n + 1} · ${LINES[n + 1].name}</b> is nu open.` : ''}` : 'Je hebt alle lijnen gehaald. Eindbestemming bereikt: HAVO wiskunde B.') : `Je had er 6 nodig. Oefen eerst ${weakest(n)} en probeer het daarna opnieuw.`, n: s.count, ok: s.correct, xp: s.xp, next: won && n < 6 ? n + 1 : null };
   } else {
     if (s.mode === 'rit' && s.count >= 3) addXP(s.mins ? s.mins * 3 : 10);
-    res = { title: s.mode === 'rit' ? 'Eindstation' : 'Sessie klaar', sub: s.mode === 'rit' ? 'u bent gearriveerd' : '', msg: s.count ? `${s.correct} van de ${s.count} goed. ${s.correct / Math.max(1, s.count) >= .8 ? 'Sterk gedaan.' : 'Van elke fout leer je iets.'}` : 'Volgende keer een paar vragen meer?', n: s.count, ok: s.correct, xp: s.xp };
+    res = { title: s.mode === 'rit' ? 'Eindstation' : 'Sessie klaar', sub: s.mode === 'rit' ? 'je bent er' : '', msg: s.count ? `${s.correct} van de ${s.count} goed. ${s.correct / Math.max(1, s.count) >= .8 ? 'Sterk gedaan.' : 'Van elke fout leer je iets.'}` : 'Je hebt nog geen vragen gemaakt. Je voortgang is bewaard.', n: s.count, ok: s.correct, xp: s.xp };
   }
   save(); S = null; go({ name: 'summary', res });
 }
@@ -2475,9 +2477,9 @@ const ACT = {
   home() { clearInterval(timerId); S = null; document.getElementById('sheet').hidden = true; go({ name: 'home' }); },
   open(id) {
     const s = byId(id);
-    if (!lineOpen(s.line)) { toast(`Lijn ${s.line} gaat open als je de eindbaas van Lijn ${s.line - 1} verslaat`); return; }
+    if (!lineOpen(s.line)) { toast(`Lijn ${s.line} gaat open als je ${LINES[s.line - 1].boss.name} verslaat, de eindbaas van Lijn ${s.line - 1}.`); return; }
     if (!unlocked(s)) {
-      if (s.boss) { toast('Haal eerst minstens 60% op alle stations van deze lijn'); return; }
+      if (s.boss) { const todo = LINES[s.line].learn.filter(x => ss(x.id).m < 60).map(x => x.name); toast(`De eindbaas gaat open als elk station van deze lijn op 60% staat. ${todo.length > 2 ? `Nog ${todo.length} stations te gaan, te beginnen met ${todo[0]}.` : `Nog niet: ${todo.join(' en ')}.`}`); return; }
       if (VIEW.confirm !== id) { VIEW.confirm = id; toast('Dit station gaat open bij 60% op het vorige station. Tik nog een keer als je het toch nu wilt openen.'); return; }
       ss(id).open = true; save();
     }
