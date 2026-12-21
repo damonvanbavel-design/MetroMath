@@ -4,23 +4,24 @@ Wiskunde leren in de trein: van **VMBO** naar **HAVO wiskunde B**, en daarna de 
 
 De app is een treinkaart. Elk station is een onderwerp, elke lijn een vakgebied. Je reist van *VMBO Centraal* naar *HAVO B Eindstation*.
 
-## Wat zit erin (fase 1)
+## Wat zit erin
 
-**Lijn 0 · Basis** (de brug van VMBO naar HAVO 4):
+Zeven lijnen, 37 stations en 7 eindbazen. Elke lijn gaat open als je de eindbaas van de vorige lijn verslaat.
 
-| Station | Onderwerp |
-|---|---|
-| 🌡️ Negatieve getallen | getallenlijn, min min wordt plus, keer en delen |
-| 🚦 Volgorde van bewerkingen | Meneer Van Dale, de valkuil −3² en (−3)² |
-| 🍕 Breuken | vereenvoudigen, optellen, keer, delen |
-| 🚀 Machten en wortels | rekenregels, negatieve exponenten, wortels |
-| 🧪 Formules invullen | haakjes om negatieve getallen |
-| ⚖️ Vergelijkingen | de balansmethode, met haakjes |
-| 👑 Eindbaas | 8 vragen op het hoogste niveau, 6 goed = Lijn 0 klaar |
+| Lijn | Stations | Eindbaas |
+|---|---|---|
+| 0 · Basis | negatieve getallen, volgorde van bewerkingen, breuken, machten en wortels, formules invullen, vergelijkingen | Centraal |
+| 1 · Algebra | haakjes wegwerken, merkwaardige producten, ontbinden, kwadratische vergelijkingen, abc-formule, ongelijkheden | Algebraplein |
+| 2 · Functies en grafieken | functienotatie, lineaire functies, snijpunten, parabolen, verschuiven en topvorm | Functiepark |
+| 3 · Exponentieel en log | groeifactor, exponentiële formules, andere tijdseenheden, logaritmen, exponentiële vergelijkingen | Groeihaven |
+| 4 · Goniometrie | SOS CAS TOA, hoeken berekenen, eenheidscirkel, radialen, sinusoïden | Sinuskade |
+| 5 · Veranderingen | differentiequotiënt, afgeleide, raaklijnen, toppen en extremen, kettingregel | Afgeleidebrug |
+| 6 · Meetkunde | Pythagoras, afstand en midden, evenwijdig en loodrecht, cirkels, hoeken tussen lijnen | Eindstation HAVO B |
 
 **Functies**
 - **Uitleg → Voorbeeld → Oefenen** per station; het voorbeeld tik je stap voor stap door
 - **Oneindig veel vragen**: alle opgaven worden willekeurig gemaakt, op 3 niveaus die meegroeien met je beheersing
+- **Drie soorten vragen**: getal invullen (ook breuken en afgeronde kommagetallen), meerkeuze, en "vind de fout"
 - **Slimme feedback**: herkent veelgemaakte fouten ("Je mag de noemers niet optellen!", "Haakjes vergeten!")
 - **3 hints per vraag**: een duwtje, dan de eerste stap, dan bijna het antwoord
 - **Volledige uitwerking** na elke vraag
@@ -44,7 +45,7 @@ Het is één HTML-bestand zonder afhankelijkheden.
 
 ```bash
 npm start        # lokale server op http://localhost:3000
-npm test         # test 54.000 willekeurige vragen op fouten
+npm test         # test 222.000 willekeurige vragen op fouten
 ```
 
 ### Op je telefoon zetten (gratis, via GitHub Pages)
@@ -73,8 +74,8 @@ In `index.html` staat alle lesinhoud in de lijst `STATIONS`. Elk station heeft:
 ## Routekaart
 
 - [x] **Fase 1**: Lijn 0 Basis, oefenen, hints, feedback, XP, reeks, treinrit, sprint, eindbaas, leraar-modus
-- [ ] **Fase 2**: Lijn 1 Algebra (haakjes, ontbinden, abc-formule) en Lijn 2 Functies en grafieken
-- [ ] **Fase 3**: interactieve grafieken met schuifjes, Lijn 3 Exponentieel en log, Lijn 4 Goniometrie
-- [ ] **Fase 4**: Lijn 5 Differentiëren, Lijn 6 Meetkunde, examenmodus in CSE-stijl
+- [x] **Fase 2**: Lijn 1 t/m 6, netkaart met alle lijnen, eindbaas per lijn
+- [ ] **Fase 3**: interactieve grafieken met schuifjes
+- [ ] **Fase 4**: examenmodus in CSE-stijl
 
 Check bij het uitbreiden de syllabus HAVO wiskunde B op [examenblad.nl](https://www.examenblad.nl).

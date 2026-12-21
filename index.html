@@ -144,6 +144,14 @@ i.v{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.08
 #sheet .in{background:var(--paper);width:100%;max-width:520px;margin:0 auto;max-height:85vh;overflow:auto;padding:0 20px calc(24px + env(safe-area-inset-bottom))}
 #sheet .in .sign{margin:0 -20px}
 
+.b0{background:var(--l0)}
+.qbox{display:inline-grid;place-items:center;min-width:1.4em;height:1.25em;padding:0 4px;border:2px solid var(--l0);color:var(--l0);font-weight:700;line-height:1;vertical-align:-.12em;margin:0 2px}
+.tbl{border-collapse:collapse;margin:4px 0;font-size:22px}
+.tbl td{border:1px solid var(--ink);padding:6px 14px;text-align:center}
+.tbl tr td:first-child{background:var(--surface);font-weight:700}
+svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
+.mc.choice button{grid-template-columns:32px 1fr}
+.qa .q .f{font-size:.8em}
 /* ---- oefenen ---- */
 .qa{padding:26px 0 8px}
 .qa .lbl{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink2);margin-bottom:12px}
@@ -661,7 +669,7 @@ const STATIONS = [
   } },
 
 /* ---------- Eindbaas ---------- */
-{ id: 'baas', name: 'Eindbaas Lijn 0', sub: '8 pittige vragen, 6 goed = verslagen', boss: true },
+{ id: 'baas', line: 0, name: 'Centraal', sub: 'eindbaas lijn 0', boss: true },
 ];
 
 
@@ -778,6 +786,1212 @@ for (const s of STATIONS) {
   Object.assign(s, e, { examples: [s.example, ...(e.examples || [])] });
 }
 
+for (const s of STATIONS) if (s.line === undefined) s.line = 0;
+
+/* ============ Extra hulpjes voor lijn 1-6 ============ */
+const X2 = `${X}<sup>2</sup>`, X3 = `${X}<sup>3</sup>`;
+const QB = '<span class="qbox">?</span>';
+const DEG = '°';
+const PI = 'π';
+const num = x => x.n / x.d;
+const near = (x, v, tol) => Math.abs(num(x) - v) <= tol;
+const dec = (v, d = 1) => { const s = (Math.round(v * 10 ** d) / 10 ** d).toFixed(d); return s.replace('-', M).replace('.', ','); };
+// veelterm: [[coef, varHtml], ...]
+function poly(terms) {
+  let s = '';
+  for (const [c, v] of terms) {
+    if (c === 0) continue;
+    const a = Math.abs(c), body = v ? (a === 1 ? '' : a) + v : String(a);
+    s += !s ? (c < 0 ? M : '') + body : (c < 0 ? ' ' + M + ' ' : ' + ') + body;
+  }
+  return s || '0';
+}
+const quad = (a, b, c, v = X) => poly([[a, v === X ? X2 : v + '<sup>2</sup>'], [b, v], [c, '']]);
+// afgeronde antwoorden
+function Qa(o) {
+  const d = o.dec ?? 1, f = 10 ** d;
+  const q = Q(o);
+  q.ans = new F(Math.round(o.approx * f), f);
+  q.ansText = dec(o.approx, d);
+  q.tol = 1.01 / f;
+  q.tip = q.tip || `Rond af op ${d === 0 ? 'een heel getal' : d === 1 ? '1 decimaal' : d + ' decimalen'}`;
+  return q;
+}
+// meerkeuze
+function C(o) {
+  const opts = o.options.slice(), right = opts[0];
+  for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+  return Q(Object.assign({}, o, { kind: 'choice', options: opts, correct: opts.indexOf(right), ans: null, ansText: right }));
+}
+// één antwoord beoordelen (gebruikt door app én tests)
+function judge(q, raw) {
+  const x = parseAns(raw); if (!x) return null;
+  let r;
+  if (q.check) r = q.check(raw, x);
+  else if (q.approx !== undefined) r = { ok: near(x, q.approx, q.tol) };
+  else r = { ok: x.eq(q.ans) };
+  if (!r.ok && !r.soft) r.msg = r.msg || q.diag(x) || '';
+  r.x = x; return r;
+}
+const ansHTML = q => q.ansText !== undefined ? q.ansText : frF(q.ans);
+// rechthoekige driehoek: hoek bij A, rechte hoek bij C. labels: {AB, BC, AC, A}
+function tri(lab) {
+  const t = (x, y, s, a = 'middle') => s ? `<text x="${x}" y="${y}" text-anchor="${a}" font-size="15" font-weight="700" fill="#161514">${s}</text>` : '';
+  return `<svg class="tri" viewBox="0 0 260 150"><path d="M30 130 H230 L30 25 Z" fill="none" stroke="#161514" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M30 116 H44 V130" fill="none" stroke="#161514" stroke-width="1.5"/>
+    <text x="18" y="140" font-size="13" fill="#5E5A54">C</text><text x="236" y="140" font-size="13" fill="#5E5A54">A</text><text x="18" y="22" font-size="13" fill="#5E5A54">B</text>
+    ${t(130, 148, lab.AC)}${t(22, 82, lab.BC, 'end')}${t(140, 70, lab.AB, 'start')}${lab.A ? `<path d="M196 130 A34 34 0 0 1 200 114" fill="none" stroke="#EE352E" stroke-width="2"/>${t(186, 122, lab.A, 'end')}` : ''}</svg>`;
+}
+const sinD = a => Math.sin(a * Math.PI / 180), cosD = a => Math.cos(a * Math.PI / 180), tanD = a => Math.tan(a * Math.PI / 180);
+const lg = (g, x) => Math.log(x) / Math.log(g);
+const glog = (g, x) => `<sup>${g}</sup>log ${x}`;
+const pf = (n, d = 1) => { const f = new F(n, d); return f.n === 0 ? '0' : f.d === 1 ? (f.n === 1 ? '' : f.n === -1 ? M : fmt(f.n)) + PI : frF(f) + PI; };
+const P2 = (x, y) => `(${fmt(x)}, ${fmt(y)})`;
+
+/* ================= LIJN 1 · ALGEBRA ================= */
+const tail = (c, v = '') => c === 0 ? '' : (c < 0 ? ` ${M} ` : ' + ') + (Math.abs(c) === 1 && v ? '' : Math.abs(c)) + v;
+const BOXTIP = 'Op de plek van het vraagteken kan ook een negatief getal staan';
+STATIONS.push(
+/* ---------- 1.1 Haakjes wegwerken ---------- */
+{ id: 'haak', line: 1, name: 'Haakjes wegwerken', sub: 'Distributief en dubbele haakjes', tip: BOXTIP,
+  goals: ['Een getal vermenigvuldigen met alles tussen de haakjes', 'Een minteken voor de haakjes goed verwerken', 'Twee haakjes met elkaar vermenigvuldigen', 'Gelijksoortige termen samennemen'],
+  why: 'Haakjes wegwerken is het omgekeerde van ontbinden. Je hebt het nodig om formules te vereenvoudigen, vergelijkingen op te lossen en om een parabool in de vorm ax² + bx + c te schrijven. In HAVO B doe je dit honderden keren.',
+  pre: 'Lijn 0, vooral negatieve getallen (0.1) en vergelijkingen (0.6).',
+  words: [['term', `een stukje van een som, zoals 3${X} of ${M}5`], ['gelijksoortige termen', `termen met dezelfde letter en macht, zoals 3${X} en ${M}7${X}`], ['distributief', 'het getal voor de haakjes gaat keer elke term binnen de haakjes'], ['kwadratisch', `met ${X2} erin`]],
+  intro: [
+    { t: 'Eén getal voor de haakjes', h: `<p>Het getal voor de haakjes gaat keer <b>elke</b> term binnen de haakjes.</p><div class="m">3(${X} + 4) = 3${X} + 12</div><p>Staat er een min voor? Dan verandert van elke term het teken.</p><div class="m">${M}2(${X} ${M} 5) = ${M}2${X} + 10</div>` },
+    { t: 'Twee haakjes', h: `<p>Vermenigvuldig elke term uit de eerste haakjes met elke term uit de tweede. Dat zijn vier producten. Dit heet ook wel de <b>papegaaienbek</b>.</p><div class="m">(${X} + 2)(${X} + 5)<br>= ${X2} + 5${X} + 2${X} + 10<br>= ${X2} + 7${X} + 10</div>` },
+  ],
+  mistakes: [[`${M}2(${X} ${M} 5) = ${M}2${X} ${M} 10`, `${M}2(${X} ${M} 5) = ${M}2${X} + 10`, 'Min keer min is plus.'],
+    [`(${X} + 3)(${X} + 4) = ${X2} + 12`, `(${X} + 3)(${X} + 4) = ${X2} + 7${X} + 12`, 'Vergeet de twee middelste producten niet.']],
+  examples: [
+    { q: `4(${X} + 3) ${M} 2(${X} ${M} 1)`, steps: [{ eq: `= 4${X} + 12 ${M} 2${X} + 2`, why: `${M}2 · ${M}1 = +2` }, { eq: `= 2${X} + 14`, why: `samennemen: 4${X} ${M} 2${X} en 12 + 2` }] },
+    { q: `(${X} + 3)(${X} ${M} 5)`, steps: [{ eq: `= ${X2} ${M} 5${X} + 3${X} ${M} 15`, why: 'vier producten' }, { eq: `= ${X2} ${M} 2${X} ${M} 15`, why: `${M}5${X} + 3${X} = ${M}2${X}` }] },
+    { q: `(2${X} + 1)(${X} + 4)`, steps: [{ eq: `= 2${X2} + 8${X} + ${X} + 4`, why: 'vier producten' }, { eq: `= 2${X2} + 9${X} + 4` }] },
+  ],
+  summary: `<ul><li>a(b + c) = ab + ac</li><li>${M}(b + c) = ${M}b ${M} c</li><li>(a + b)(c + d) = ac + ad + bc + bd</li><li>Daarna gelijksoortige termen samennemen</li></ul>`,
+  levels: { 2: { t: 'Nieuw: twee keer haakjes en een min', h: `<p>Nu staan er twee stukken met haakjes, vaak met een min ertussen. Die min hoort bij het getal ervoor:</p><div class="m">3(${X} + 2) ${M} 4(${X} ${M} 1)<br>= 3${X} + 6 ${M} 4${X} + 4 = ${M}${X} + 10</div>` },
+    3: { t: 'Nieuw: twee haakjes vermenigvuldigen', h: `<p>Nu vermenigvuldig je twee haakjes met elkaar: elke term met elke term.</p><div class="m">(${X} ${M} 2)(${X} + 6) = ${X2} + 6${X} ${M} 2${X} ${M} 12 = ${X2} + 4${X} ${M} 12</div>` } },
+  explain: 'Leg aan een leerling uit waarom (x + 3)(x + 4) niet x² + 12 is.',
+  gen(l) {
+    if (l === 1) {
+      const a = R(2, 9), b = RN(-9, 9), c = RN(-9, 9), k = a * b + c;
+      return Q({ html: `${a}(${lin(1, b)}) ${sg(c)}<div class="f">= ${a}${X} + ${QB}</div>`, ans: new F(k),
+        hints: ['Vermenigvuldig het getal voor de haakjes met álles tussen de haakjes.', `${a} · ${p(b)} = ${a * b}`, `Tel daarna ${fmt(c)} erbij op: ${a * b} ${sg(c)}`],
+        sol: [{ eq: `= ${a}${X} ${sg(a * b)} ${sg(c)}`, why: 'haakjes wegwerken' }, { eq: `= ${lin(a, k)}`, why: 'getallen samennemen' }],
+        diag: x => x.eq(b + c) && b + c !== k ? `Je bent vergeten ${b} ook met ${a} te vermenigvuldigen.` : null });
+    }
+    if (l === 2) {
+      let a, c; do { a = R(2, 7); c = R(2, 7); } while (a === c);
+      const b = RN(-9, 9), d = RN(-9, 9), A = a - c, B = a * b - c * d, askX = Math.random() < .4;
+      const head = `${a}(${lin(1, b)}) ${M} ${c}(${lin(1, d)})`;
+      const sol = [{ eq: `= ${a}${X} ${sg(a * b)} ${M} ${c}${X} ${sg(-c * d)}`, why: `${M}${c} gaat keer ${X} én keer ${p(d)}` }, { eq: `= ${lin(A, B)}`, why: 'gelijksoortige termen samennemen' }];
+      return Q({ html: `${head}<div class="f">= ${askX ? `${QB}${X}${tail(B)}` : `${lin(A, 0)} + ${QB}`}</div>`, ans: new F(askX ? A : B),
+        hints: [`Werk beide haakjes apart weg. Het minteken hoort bij de ${c}.`, `${M}${c} · ${p(d)} = ${fmt(-c * d)}`, askX ? `${a}${X} ${M} ${c}${X} = ?` : `${a * b} ${sg(-c * d)} = ?`],
+        sol, diag: x => (!askX && x.eq(a * b + c * d) && a * b + c * d !== B) ? `Het minteken voor de ${c} geldt voor álles tussen de haakjes: ${M}${c} · ${p(d)} = ${fmt(-c * d)}.` : (askX && x.eq(a + c) ? `Het is ${a}${X} ${M} ${c}${X}, niet plus.` : null) });
+    }
+    if (Math.random() < .7) {
+      const a = RN(-8, 8), b = RN(-8, 8), mid = a + b, k = a * b, askMid = Math.random() < .6;
+      return Q({ html: `(${lin(1, a)})(${lin(1, b)})<div class="f">= ${X2}${askMid ? ` + ${QB}${X}${tail(k)}` : `${tail(mid, X)} + ${QB}`}</div>`, ans: new F(askMid ? mid : k),
+        hints: ['Vermenigvuldig elke term met elke term: vier producten.', `De producten zijn ${X} · ${X}, ${X} · ${p(b)}, ${p(a)} · ${X} en ${p(a)} · ${p(b)}.`, askMid ? `De ${X}-termen: ${fmt(b)}${X} en ${fmt(a)}${X}` : `Het getal: ${p(a)} · ${p(b)}`],
+        sol: [{ eq: `= ${X2} ${sg(b)}${X} ${sg(a)}${X} ${sg(k)}`, why: 'vier producten' }, { eq: `= ${quad(1, mid, k)}`, why: 'samennemen' }],
+        diag: x => askMid && x.eq(k) && k !== mid ? `Dat is het getal achteraan. De middelste term is ${fmt(a)}${X} + ${p(b)}${X}.` : (!askMid && x.eq(mid) && mid !== k ? `Het getal achteraan is ${p(a)} · ${p(b)}, niet de som.` : (askMid && x.eq(0) && mid !== 0 ? 'Je bent de twee middelste producten vergeten.' : null)) });
+    }
+    const a = R(2, 3), b = RN(-6, 6), c = R(1, 3), d = RN(-6, 6), mid = a * d + b * c;
+    return Q({ html: `(${lin(a, b)})(${lin(c, d)})<div class="f">= ${a * c === 1 ? '' : a * c}${X2} + ${QB}${X}${tail(b * d)}</div>`, ans: new F(mid),
+      hints: ['Vier producten. Je zoekt alleen de twee die een losse x opleveren.', `${a}${X} · ${p(d)} = ${fmt(a * d)}${X}`, `${p(b)} · ${lin(c, 0)} = ${fmt(b * c)}${X}`],
+      sol: [{ eq: `= ${a * c}${X2} ${sg(a * d)}${X} ${sg(b * c)}${X} ${sg(b * d)}`, why: 'vier producten' }, { eq: `= ${quad(a * c, mid, b * d)}` }],
+      diag: x => x.eq(b * d) && b * d !== mid ? 'Dat is het getal achteraan. Je zoekt het getal voor x.' : null });
+  },
+  mc() {
+    const a = R(2, 6), b = R(2, 9);
+    return { lines: [`${M}${a}(${X} ${M} ${b})`, `= ${M}${a}${X} ${M} ${a * b}`, `Klaar: ${M}${a}${X} ${M} ${a * b}`], wrong: 1, explain: `${M}${a} · ${M}${b} = +${a * b}. Goed is: ${M}${a}${X} + ${a * b}.` };
+  } },
+
+/* ---------- 1.2 Merkwaardige producten ---------- */
+{ id: 'merk', line: 1, name: 'Merkwaardige producten', sub: 'Drie vaste patronen', tip: BOXTIP,
+  goals: ['(a + b)² snel uitwerken', '(a − b)² snel uitwerken', '(a + b)(a − b) = a² − b²', 'De patronen herkennen, ook achterstevoren'],
+  why: 'Deze drie patronen komen in HAVO B steeds terug: bij het herschrijven van parabolen naar topvorm, bij ontbinden (x² − 9 = (x + 3)(x − 3)) en bij het differentiëren. Wie ze herkent, rekent veel sneller.',
+  pre: 'Station 1.1 Haakjes wegwerken.',
+  words: [['kwadraat van een som', '(a + b)²'], ['verschil van twee kwadraten', 'a² − b²'], ['dubbel product', `de middelste term 2ab`]],
+  intro: [
+    { t: 'De drie patronen', h: `<div class="m">(a + b)<sup>2</sup> = a<sup>2</sup> + 2ab + b<sup>2</sup></div><div class="m">(a ${M} b)<sup>2</sup> = a<sup>2</sup> ${M} 2ab + b<sup>2</sup></div><div class="m">(a + b)(a ${M} b) = a<sup>2</sup> ${M} b<sup>2</sup></div><p>Ze komen gewoon uit de papegaaienbek, maar als je ze kent, schrijf je het antwoord direct op.</p>` },
+    { t: 'De grootste valkuil', h: `<p>Een kwadraat van een som is <b>niet</b> de som van de kwadraten:</p><div class="m">(${X} + 3)<sup>2</sup> ≠ ${X2} + 9</div><div class="m">(${X} + 3)<sup>2</sup> = ${X2} + 6${X} + 9</div><p>De middelste term 2 · ${X} · 3 = 6${X} vergeten mensen het vaakst.</p>` },
+  ],
+  mistakes: [[`(${X} + 5)<sup>2</sup> = ${X2} + 25`, `(${X} + 5)<sup>2</sup> = ${X2} + 10${X} + 25`, 'Vergeet het dubbel product 2 · x · 5 niet.'],
+    [`(${X} ${M} 4)<sup>2</sup> = ${X2} ${M} 8${X} ${M} 16`, `(${X} ${M} 4)<sup>2</sup> = ${X2} ${M} 8${X} + 16`, 'Het laatste getal is (−4)² = +16.']],
+  examples: [
+    { q: `(${X} + 7)<sup>2</sup>`, steps: [{ eq: `= ${X2} + 2 · 7 · ${X} + ${sup(7, 2)}`, why: 'patroon (a + b)²' }, { eq: `= ${X2} + 14${X} + 49` }] },
+    { q: `(${X} ${M} 6)(${X} + 6)`, steps: [{ eq: `= ${X2} ${M} ${sup(6, 2)}`, why: 'patroon (a + b)(a − b)' }, { eq: `= ${X2} ${M} 36`, why: 'de x-termen vallen tegen elkaar weg' }] },
+    { q: `(3${X} ${M} 2)<sup>2</sup>`, steps: [{ eq: `= (3${X})<sup>2</sup> ${M} 2 · 3${X} · 2 + ${sup(2, 2)}`, why: 'patroon (a − b)² met a = 3x' }, { eq: `= 9${X2} ${M} 12${X} + 4` }] },
+  ],
+  summary: `<ul><li>(a + b)² = a² + 2ab + b²</li><li>(a − b)² = a² − 2ab + b²</li><li>(a + b)(a − b) = a² − b²</li></ul>`,
+  levels: { 2: { t: 'Nieuw: het verschil van twee kwadraten', h: `<p>(a + b)(a − b) is bijzonder: de middelste termen vallen weg.</p><div class="m">(${X} + 5)(${X} ${M} 5) = ${X2} ${M} 25</div>` },
+    3: { t: 'Nieuw: een getal voor de x', h: `<p>Nu staat er een getal voor de ${X}. Kwadrateer dan de héle term:</p><div class="m">(2${X} + 3)<sup>2</sup> = 4${X2} + 12${X} + 9</div><p>(2${X})<sup>2</sup> = 4${X2}, en niet 2${X2}.</p>` } },
+  explain: 'Leg aan een leerling uit waarom (x + 5)² niet x² + 25 is.',
+  gen(l) {
+    if (l === 2 && Math.random() < .5) {
+      const a = R(2, 12), askC = true;
+      return Q({ html: `(${X} + ${a})(${X} ${M} ${a})<div class="f">= ${X2} + ${QB}</div>`, ans: new F(-a * a),
+        hints: ['Dit is het patroon (a + b)(a − b) = a² − b².', 'De middelste termen vallen tegen elkaar weg.', `Het getal is ${M}${sup(a, 2)}.`],
+        sol: [{ eq: `= ${X2} ${M} ${sup(a, 2)}`, why: '(a + b)(a − b) = a² − b²' }, { eq: `= ${X2} ${M} ${a * a}` }],
+        diag: x => x.eq(a * a) ? `Bijna: het is ${X2} ${M} ${a * a}, met een min.` : null });
+    }
+    const k = l === 3 ? R(2, 4) : 1, a = RN(-9, 9), mid = 2 * k * a, c = a * a, askMid = Math.random() < .65;
+    const base = `(${lin(k, a)})<sup>2</sup>`;
+    const lead = `${k === 1 ? '' : k * k}${X2}`;
+    return Q({ html: `${base}<div class="f">= ${lead}${askMid ? ` + ${QB}${X} + ${c}` : `${tail(mid, X)} + ${QB}`}</div>`, ans: new F(askMid ? mid : c),
+      hints: [`Gebruik het patroon (a ${a < 0 ? M : '+'} b)² = a² ${a < 0 ? M : '+'} 2ab + b².`, `Hier is a = ${lin(k, 0)} en b = ${Math.abs(a)}.`, askMid ? `De middelste term is 2 · ${lin(k, 0)} · ${p(a)}.` : `Het laatste getal is ${p(a)}<sup>2</sup>.`],
+      sol: [{ eq: `= ${k === 1 ? X2 : `(${k}${X})<sup>2</sup>`} ${a < 0 ? M : '+'} 2 · ${lin(k, 0)} · ${Math.abs(a)} + ${sup(Math.abs(a), 2)}`, why: 'patroon' }, { eq: `= ${quad(k * k, mid, c)}` }],
+      diag: x => askMid && x.eq(0) ? 'Je bent het dubbel product vergeten: de middelste term is 2ab.' : (askMid && x.eq(k * a) && k * a !== mid ? 'De middelste term is twee keer a · b.' : (!askMid && x.eq(-c) ? `Het laatste getal is ${p(a)}<sup>2</sup> = ${c}, en een kwadraat is nooit negatief.` : (askMid && x.eq(-mid) ? SIGN_MSG : null))) });
+  },
+  mc() {
+    const a = R(3, 9);
+    return { lines: [`(${X} + ${a})<sup>2</sup>`, `= ${X2} + ${sup(a, 2)}`, `= ${X2} + ${a * a}`], wrong: 1, explain: `Het dubbel product ontbreekt: (${X} + ${a})<sup>2</sup> = ${X2} + ${2 * a}${X} + ${a * a}.` };
+  } },
+
+/* ---------- 1.3 Ontbinden in factoren ---------- */
+{ id: 'ontb', line: 1, name: 'Ontbinden in factoren', sub: 'Buiten haakjes en product-som', tip: BOXTIP,
+  goals: ['Een gemeenschappelijke factor buiten haakjes halen', `${X2} + p${X} + q ontbinden met de product-som-methode`, `Het verschil van twee kwadraten ontbinden`],
+  why: 'Ontbinden is de snelste manier om kwadratische vergelijkingen op te lossen, en daarmee nulpunten van parabolen te vinden. Het is het omgekeerde van haakjes wegwerken en komt in HAVO B bij bijna elk hoofdstuk terug.',
+  pre: 'Station 1.1 Haakjes wegwerken en 1.2 Merkwaardige producten.',
+  words: [['factor', 'iets waarmee vermenigvuldigd wordt'], ['ontbinden', 'een som schrijven als een product'], ['product', 'de uitkomst van keer'], ['som', 'de uitkomst van plus']],
+  intro: [
+    { t: 'Buiten haakjes halen', h: `<p>Zoek wat in elke term zit en zet dat voor de haakjes:</p><div class="m">6${X} + 15 = 3(2${X} + 5)</div><div class="m">${X2} + 7${X} = ${X}(${X} + 7)</div><p>Controleer door de haakjes weer weg te werken.</p>` },
+    { t: 'De product-som-methode', h: `<p>Bij ${X2} + p${X} + q zoek je twee getallen die:</p><ul><li><b>vermenigvuldigd</b> q geven</li><li><b>opgeteld</b> p geven</li></ul><div class="m">${X2} + 5${X} + 6<br>product 6, som 5 → 2 en 3<br>= (${X} + 2)(${X} + 3)</div>` },
+  ],
+  mistakes: [[`${X2} + 7${X} + 12 = (${X} + 2)(${X} + 6)`, `${X2} + 7${X} + 12 = (${X} + 3)(${X} + 4)`, '2 · 6 = 12 klopt, maar 2 + 6 = 8, niet 7. Beide moeten kloppen.'],
+    [`${X2} ${M} 2${X} ${M} 8 = (${X} + 4)(${X} ${M} 2)`, `${X2} ${M} 2${X} ${M} 8 = (${X} ${M} 4)(${X} + 2)`, 'Let op de tekens: −4 + 2 = −2.']],
+  examples: [
+    { q: `${X2} + ${X} ${M} 12`, steps: [{ eq: `product ${M}12, som 1`, why: 'zoek twee getallen' }, { eq: `4 en ${M}3`, why: `4 · ${M}3 = ${M}12 en 4 + ${M}3 = 1` }, { eq: `= (${X} + 4)(${X} ${M} 3)` }] },
+    { q: `${X2} ${M} 49`, steps: [{ eq: `= ${X2} ${M} ${sup(7, 2)}`, why: 'verschil van twee kwadraten' }, { eq: `= (${X} + 7)(${X} ${M} 7)` }] },
+    { q: `4${X2} ${M} 10${X}`, steps: [{ eq: `In beide termen zit 2${X}`, why: 'grootste gemeenschappelijke factor' }, { eq: `= 2${X}(2${X} ${M} 5)` }] },
+  ],
+  summary: `<ul><li>Eerst kijken: kan er iets buiten haakjes?</li><li>${X2} + p${X} + q = (${X} + a)(${X} + b) met a · b = q en a + b = p</li><li>${X2} ${M} a² = (${X} + a)(${X} ${M} a)</li></ul>`,
+  levels: { 2: { t: 'Nieuw: de product-som-methode', h: `<p>Zoek twee getallen met het goede product én de goede som. Begin bij het product: schrijf alle paren op.</p><div class="m">${X2} + 8${X} + 15: paren van 15 zijn 1·15 en 3·5<br>3 + 5 = 8 → (${X} + 3)(${X} + 5)</div>` },
+    3: { t: 'Nieuw: negatieve getallen en kwadraten', h: `<p>Is het product negatief, dan heeft één getal een min. Is de som negatief, dan is het grootste getal negatief.</p><div class="m">${X2} ${M} 3${X} ${M} 10 = (${X} ${M} 5)(${X} + 2)</div><p>En herken ${X2} ${M} 36 = (${X} + 6)(${X} ${M} 6).</p>` } },
+  explain: 'Leg aan een leerling uit hoe de product-som-methode werkt.',
+  gen(l) {
+    if (l === 1) {
+      if (Math.random() < .5) {
+        const g = R(2, 9); let a, b; do { a = R(1, 9); b = RN(-9, 9); } while (gcd(a, b) !== 1);
+        return Q({ html: `${lin(g * a, g * b)}<div class="f">= ${QB}(${lin(a, b)})</div>`, label: 'Welk getal staat er buiten de haakjes?', ans: new F(g),
+          hints: ['Welk getal past in beide termen?', `Zowel ${g * a} als ${Math.abs(g * b)} zijn deelbaar door ${g}.`, `Controle: ${g} · ${a}${X} = ${g * a}${X}`],
+          sol: [{ eq: `= ${g}(${lin(a, b)})`, why: `${g} zit in beide termen` }], diag: () => null });
+      }
+      const b = RN(-12, 12);
+      return Q({ html: `${X2} ${sg(b)}${X}<div class="f">= ${X}(${X} + ${QB})</div>`, ans: new F(b),
+        hints: [`In beide termen zit een ${X}.`, `${X2} = ${X} · ${X} en ${fmt(b)}${X} = ${X} · ${p(b)}`, `Wat blijft er over van ${fmt(b)}${X} als je de ${X} weghaalt?`],
+        sol: [{ eq: `= ${X}(${lin(1, b)})`, why: `${X} buiten haakjes` }], diag: x => x.eq(-b) ? SIGN_MSG : null });
+    }
+    if (l === 3 && Math.random() < .35) {
+      const a = R(2, 12);
+      return Q({ html: `${X2} ${M} ${a * a}<div class="f">= (${X} + ${a})(${X} + ${QB})</div>`, ans: new F(-a),
+        hints: ['Dit is een verschil van twee kwadraten.', `${a * a} = ${sup(a, 2)}`, `${X2} ${M} ${sup(a, 2)} = (${X} + ${a})(${X} ${M} ${a})`],
+        sol: [{ eq: `= ${X2} ${M} ${sup(a, 2)}` }, { eq: `= (${X} + ${a})(${X} ${M} ${a})`, why: 'a² − b² = (a + b)(a − b)' }], diag: x => x.eq(a) ? 'Dan krijg je (x + a)², dat is niet goed. Eén van de twee moet min zijn.' : null });
+    }
+    let a, b; do { a = l === 2 ? R(1, 9) : RN(-9, 9); b = l === 2 ? R(1, 9) : RN(-9, 9); } while (a === b || a + b === 0);
+    const ps = a + b, pr = a * b;
+    return Q({ html: `${quad(1, ps, pr)}<div class="f">= (${lin(1, a)})(${X} + ${QB})</div>`, ans: new F(b),
+      hints: [`Zoek twee getallen met product ${fmt(pr)} en som ${fmt(ps)}.`, `Eén van de twee is ${fmt(a)}.`, `${fmt(a)} · ? = ${fmt(pr)}`],
+      sol: [{ eq: `product ${fmt(pr)}, som ${fmt(ps)} → ${fmt(a)} en ${fmt(b)}`, why: 'product-som-methode' }, { eq: `= (${lin(1, a)})(${lin(1, b)})` }, { eq: `Controle: ${fmt(a)} + ${p(b)} = ${fmt(ps)} ✓` }],
+      diag: x => x.eq(-b) ? `Controleer het teken: ${fmt(a)} · ${p(-b)} = ${fmt(-pr)}, dat moet ${fmt(pr)} zijn.` : ((x.eq(ps) || x.eq(pr)) && !x.eq(b) ? `Let op: je zoekt het tweede getal. Het product moet ${fmt(pr)} zijn én de som ${fmt(ps)}.` : null) });
+  },
+  mc() {
+    return { lines: [`${X2} + 7${X} + 12`, `product 12: 2 en 6`, `= (${X} + 2)(${X} + 6)`], wrong: 1, explain: `2 · 6 = 12, maar 2 + 6 = 8 en dat moet 7 zijn. Goed: 3 en 4, dus (${X} + 3)(${X} + 4).` };
+  } },
+
+/* ---------- 1.4 Kwadratische vergelijkingen ---------- */
+{ id: 'kwv', line: 1, name: 'Kwadratische vergelijkingen', sub: 'Oplossen met ontbinden',
+  goals: [`${X2} = getal oplossen (twee oplossingen!)`, 'De regel: A · B = 0 geeft A = 0 of B = 0', 'Eerst alles naar één kant, dan ontbinden'],
+  why: 'Met kwadratische vergelijkingen vind je de nulpunten van parabolen en de snijpunten van een parabool en een lijn. Op het examen is dit een basisvaardigheid: je moet het snel en foutloos kunnen.',
+  pre: 'Station 1.3 Ontbinden in factoren.',
+  words: [['kwadratische vergelijking', `een vergelijking met ${X2} erin`], ['nulpunt', 'waar een grafiek de x-as snijdt'], ['A · B = 0', 'een product is alleen 0 als een van de factoren 0 is']],
+  intro: [
+    { t: `${X2} = getal`, h: `<p>Er zijn <b>twee</b> getallen die gekwadrateerd hetzelfde geven:</p><div class="m">${X2} = 25 → ${X} = 5 of ${X} = ${M}5</div><p>Is het getal negatief, dan is er geen oplossing: een kwadraat is nooit negatief.</p>` },
+    { t: 'A · B = 0', h: `<p>Zet alles aan één kant zodat er 0 staat. Ontbind. Daarna:</p><div class="m">(${X} ${M} 3)(${X} + 5) = 0<br>${X} ${M} 3 = 0 of ${X} + 5 = 0<br>${X} = 3 of ${X} = ${M}5</div><p>Let op het teken: bij (${X} + 5) hoort ${X} = ${M}5.</p>` },
+  ],
+  mistakes: [[`${X2} = 16 → ${X} = 4`, `${X2} = 16 → ${X} = 4 of ${X} = ${M}4`, 'Vergeet de negatieve oplossing niet.'],
+    [`(${X} + 2)(${X} ${M} 7) = 0 → ${X} = 2 of ${X} = ${M}7`, `${X} = ${M}2 of ${X} = 7`, 'Uit x + 2 = 0 volgt x = −2.']],
+  examples: [
+    { q: `${X2} + 2${X} ${M} 15 = 0`, steps: [{ eq: `(${X} + 5)(${X} ${M} 3) = 0`, why: 'ontbinden: product −15, som 2' }, { eq: `${X} + 5 = 0 of ${X} ${M} 3 = 0`, why: 'A · B = 0' }, { eq: `${X} = ${M}5 of ${X} = 3` }] },
+    { q: `${X2} = 6${X}`, steps: [{ eq: `${X2} ${M} 6${X} = 0`, why: 'alles naar links' }, { eq: `${X}(${X} ${M} 6) = 0`, why: 'x buiten haakjes' }, { eq: `${X} = 0 of ${X} = 6`, why: 'niet delen door x, want dan verlies je x = 0!' }] },
+  ],
+  summary: `<ol><li>Alles naar één kant: … = 0</li><li>Ontbinden</li><li>A · B = 0 → A = 0 of B = 0</li><li>Bij ${X2} = c: ${X} = √c of ${X} = ${M}√c</li></ol>`,
+  levels: { 2: { t: 'Nieuw: ontbinden en oplossen', h: `<p>Nu moet je eerst zelf ontbinden met de product-som-methode, en daarna de oplossingen aflezen.</p><div class="m">${X2} ${M} 7${X} + 10 = 0 → (${X} ${M} 2)(${X} ${M} 5) = 0 → ${X} = 2 of ${X} = 5</div>` },
+    3: { t: 'Nieuw: eerst herschrijven', h: `<p>Nu staat niet alles aan één kant. Breng eerst alles naar links:</p><div class="m">${X2} = 3${X} + 10 → ${X2} ${M} 3${X} ${M} 10 = 0</div><p>En bij a${X2} + b${X} = 0 haal je ${X} buiten haakjes. Deel nooit door ${X}!</p>` } },
+  explain: 'Leg aan een leerling uit waarom x² = 9 twee oplossingen heeft.',
+  gen(l) {
+    const big = Math.random() < .5, which = big ? 'grootste' : 'kleinste';
+    let r1, r2, html, pre = [];
+    if (l === 1) {
+      if (Math.random() < .5) { const a = R(2, 12); r1 = a; r2 = -a; html = `${X2} = ${a * a}`; pre.push({ eq: `${X} = √${a * a} of ${X} = ${M}√${a * a}`, why: 'twee getallen in het kwadraat geven hetzelfde' }); }
+      else { r1 = RN(-9, 9); do { r2 = RN(-9, 9); } while (r2 === r1); html = `(${lin(1, -r1)})(${lin(1, -r2)}) = 0`; pre.push({ eq: `${lin(1, -r1)} = 0 of ${lin(1, -r2)} = 0`, why: 'A · B = 0' }); }
+    } else {
+      do { r1 = RN(-9, 9); r2 = RN(-9, 9); } while (r1 === r2);
+      const b = -(r1 + r2), c = r1 * r2;
+      if (l === 3 && Math.random() < .5) { html = `${X2} = ${lin(-b, -c)}`; pre.push({ eq: `${quad(1, b, c)} = 0`, why: 'alles naar links' }); }
+      else html = `${quad(1, b, c)} = 0`;
+      pre.push({ eq: `(${lin(1, -r1)})(${lin(1, -r2)}) = 0`, why: `ontbinden: product ${fmt(c)}, som ${fmt(b)}` });
+    }
+    const [lo, hi] = r1 < r2 ? [r1, r2] : [r2, r1], ans = big ? hi : lo;
+    return Q({ html, label: `Los op. Geef de ${which} oplossing.`, ans: new F(ans),
+      hints: l === 1 ? ['Er zijn twee oplossingen.', pre[0].eq, `De ${which} van de twee is je antwoord.`] : ['Staat alles aan één kant? Ontbind dan.', pre[pre.length - 1].eq, `Elke factor = 0 geeft een oplossing. Kies de ${which}.`],
+      sol: [...pre, { eq: `${X} = ${fmt(lo)} of ${X} = ${fmt(hi)}` }, { eq: `De ${which} is ${fmt(ans)}` }],
+      diag: x => x.eq(big ? lo : hi) ? `Dat is de andere oplossing. Gevraagd is de ${which}.` : (x.eq(-ans) && !x.eq(big ? lo : hi) ? 'Let op het teken: uit x − 3 = 0 volgt x = 3, uit x + 3 = 0 volgt x = −3.' : null) });
+  },
+  mc() {
+    const a = R(2, 7), b = R(2, 7);
+    return { lines: [`${quad(1, a - b, -a * b)} = 0`, `(${X} + ${a})(${X} ${M} ${b}) = 0`, `${X} = ${a} of ${X} = ${M}${b}`], wrong: 2, explain: `Uit ${X} + ${a} = 0 volgt ${X} = ${M}${a}, en uit ${X} ${M} ${b} = 0 volgt ${X} = ${b}.` };
+  } },
+
+/* ---------- 1.5 De abc-formule ---------- */
+{ id: 'abc', line: 1, name: 'De abc-formule', sub: 'Discriminant en oplossingen',
+  goals: ['a, b en c aflezen uit a' + X2 + ' + b' + X + ' + c = 0', 'De discriminant D = b² − 4ac berekenen', 'Aan D zien hoeveel oplossingen er zijn', 'Oplossen met de abc-formule'],
+  why: 'Niet elke vergelijking is te ontbinden. De abc-formule werkt altijd. Op het examen gebruik je hem als ontbinden niet lukt, en met de discriminant zie je meteen of een parabool de x-as snijdt, raakt of mist.',
+  pre: 'Station 1.4 Kwadratische vergelijkingen en 0.4 Machten en wortels.',
+  words: [['discriminant', 'D = b² − 4ac'], ['abc-formule', `${X} = (${M}b ± √D) / 2a`], ['±', 'plus of min: je krijgt twee antwoorden']],
+  intro: [
+    { t: 'De discriminant', h: `<p>Schrijf de vergelijking als a${X2} + b${X} + c = 0 en bereken:</p><div class="m">D = b<sup>2</sup> ${M} 4ac</div><ul><li>D &gt; 0: twee oplossingen</li><li>D = 0: één oplossing</li><li>D &lt; 0: geen oplossingen</li></ul>` },
+    { t: 'De abc-formule', h: `<div class="m">${X} = ${fr(`${M}b + √D`, '2a')} &nbsp;of&nbsp; ${X} = ${fr(`${M}b ${M} √D`, '2a')}</div><p>Let op: b<sup>2</sup> is altijd positief, ook als b negatief is: (${M}3)<sup>2</sup> = 9.</p>` },
+  ],
+  mistakes: [[`b = ${M}3: b² = ${M}9`, `b² = (${M}3)<sup>2</sup> = 9`, 'Een kwadraat is nooit negatief.'],
+    [`D = 25 ${M} 4 · 1 · (${M}6) = 25 ${M} 24 = 1`, `D = 25 + 24 = 49`, 'Min keer min is plus: −4 · 1 · −6 = +24.']],
+  examples: [
+    { q: `${quad(1, -3, -10)} = 0`, steps: [{ eq: `a = 1, b = ${M}3, c = ${M}10` }, { eq: `D = (${M}3)<sup>2</sup> ${M} 4 · 1 · (${M}10) = 9 + 40 = 49` }, { eq: `${X} = ${fr('3 + 7', '2')} = 5 of ${X} = ${fr(`3 ${M} 7`, '2')} = ${M}2` }] },
+    { q: `${quad(2, 1, 3)} = 0`, steps: [{ eq: 'a = 2, b = 1, c = 3' }, { eq: `D = 1 ${M} 24 = ${M}23`, why: 'D < 0' }, { eq: 'Geen oplossingen' }] },
+  ],
+  summary: `<ul><li>D = b² − 4ac</li><li>D > 0: 2, D = 0: 1, D < 0: geen oplossingen</li><li>${X} = (${M}b ± √D) / 2a</li></ul>`,
+  levels: { 2: { t: 'Nieuw: hoeveel oplossingen?', h: `<p>Je hoeft nog niet op te lossen. Bereken D en kijk naar het teken: positief geeft 2, nul geeft 1, negatief geeft geen oplossingen.</p>` },
+    3: { t: 'Nieuw: helemaal oplossen', h: `<p>Nu gebruik je de hele formule. Bereken eerst D, neem de wortel, en vul in:</p><div class="m">${X} = ${fr(`${M}b ± √D`, '2a')}</div>` } },
+  explain: 'Leg aan een leerling uit wat de discriminant je vertelt.',
+  gen(l) {
+    if (l === 1) {
+      const a = pick([1, 1, 2, 3, -1, -2]), b = RN(-9, 9), c = RN(-9, 9), D = b * b - 4 * a * c;
+      return Q({ html: `${quad(a, b, c)} = 0`, label: 'Bereken de discriminant D', ans: new F(D),
+        hints: [`Lees af: a = ${fmt(a)}, b = ${fmt(b)}, c = ${fmt(c)}.`, `D = b² ${M} 4ac = ${p(b)}<sup>2</sup> ${M} 4 · ${p(a)} · ${p(c)}`, `${p(b)}<sup>2</sup> = ${b * b} en 4 · ${p(a)} · ${p(c)} = ${4 * a * c}`],
+        sol: [{ eq: `a = ${fmt(a)}, b = ${fmt(b)}, c = ${fmt(c)}` }, { eq: `D = ${b * b} ${M} ${p(4 * a * c)}`, why: 'b² − 4ac' }, { eq: `D = ${fmt(D)}` }],
+        diag: x => x.eq(-b * b - 4 * a * c) && b !== 0 ? `b² = ${p(b)}<sup>2</sup> = ${b * b}: een kwadraat is nooit negatief.` : (x.eq(b * b + 4 * a * c) && a * c !== 0 ? 'Let op het teken van −4ac.' : null) });
+    }
+    if (l === 2) {
+      const kind = pick([0, 1, 2]); let a, b, c;
+      if (kind === 1) { a = pick([1, 1, -1, 2]); const r = RN(-6, 6); b = -2 * a * r; c = a * r * r; }
+      else do { a = pick([1, 1, 2, -1]); b = RN(-8, 8); c = RN(-9, 9); } while (Math.sign(b * b - 4 * a * c) !== (kind === 0 ? -1 : 1));
+      const D = b * b - 4 * a * c, n = D > 0 ? 2 : D === 0 ? 1 : 0;
+      return C({ html: `${quad(a, b, c)} = 0`, label: 'Hoeveel oplossingen heeft deze vergelijking?', options: [`${n}`, ...[0, 1, 2].filter(v => v !== n).map(String)],
+        hints: ['Bereken de discriminant D = b² − 4ac.', `D = ${p(b)}<sup>2</sup> ${M} 4 · ${p(a)} · ${p(c)} = ${fmt(D)}`, 'D > 0: twee, D = 0: één, D < 0: geen.'],
+        sol: [{ eq: `D = ${b * b} ${M} ${p(4 * a * c)} = ${fmt(D)}` }, { eq: `${n === 2 ? 'D > 0' : n === 1 ? 'D = 0' : 'D < 0'} → ${n} ${n === 1 ? 'oplossing' : 'oplossingen'}` }] });
+    }
+    let r1, r2, a; do { a = pick([1, 1, 2, -1]); r1 = RN(-7, 7); r2 = RN(-7, 7); } while (r1 === r2);
+    const b = -a * (r1 + r2), c = a * r1 * r2, D = b * b - 4 * a * c, sq = Math.round(Math.sqrt(D));
+    const big = Math.random() < .5, hi = Math.max(r1, r2), lo = Math.min(r1, r2), ans = big ? hi : lo;
+    return Q({ html: `${quad(a, b, c)} = 0`, label: `Los op met de abc-formule. Geef de ${big ? 'grootste' : 'kleinste'} oplossing.`, ans: new F(ans),
+      hints: [`a = ${fmt(a)}, b = ${fmt(b)}, c = ${fmt(c)}. Bereken eerst D.`, `D = ${D}, dus √D = ${sq}.`, `${X} = ${fr(`${fmt(-b)} ± ${sq}`, `${2 * a}`)}`],
+      sol: [{ eq: `D = ${p(b)}<sup>2</sup> ${M} 4 · ${p(a)} · ${p(c)} = ${D}` }, { eq: `√D = ${sq}` }, { eq: `${X} = ${fr(`${fmt(-b)} + ${sq}`, 2 * a)} = ${fmt((-b + sq) / (2 * a))} of ${X} = ${fr(`${fmt(-b)} ${M} ${sq}`, 2 * a)} = ${fmt((-b - sq) / (2 * a))}` }],
+      diag: x => x.eq(big ? lo : hi) ? `Dat is de ${big ? 'kleinste' : 'grootste'} oplossing.` : (x.eq(-ans) ? 'Let op het teken: de formule begint met −b.' : null) });
+  },
+  mc() {
+    return { lines: [`${quad(1, 5, -6)} = 0`, `D = 25 ${M} 4 · 1 · (${M}6) = 25 ${M} 24 = 1`, `${X} = ${fr(`${M}5 ± 1`, 2)}`], wrong: 1, explain: `${M}4 · 1 · (${M}6) = +24, dus D = 25 + 24 = 49. Dan ${X} = 1 of ${X} = ${M}6.` };
+  } },
+
+/* ---------- 1.6 Ongelijkheden ---------- */
+{ id: 'ongel', line: 1, name: 'Ongelijkheden', sub: 'Groter dan, kleiner dan',
+  goals: ['De tekens <, >, ≤ en ≥ lezen', 'Een lineaire ongelijkheid oplossen', 'Het teken omklappen bij delen door een negatief getal'],
+  why: 'In HAVO B vraag je je vaak af wanneer iets groter of kleiner is: wanneer ligt een grafiek boven een andere, wanneer is de winst positief? Dat zijn ongelijkheden. Ze lijken op vergelijkingen, met één extra regel.',
+  pre: 'Station 0.6 Vergelijkingen.',
+  words: [['<', 'kleiner dan'], ['>', 'groter dan'], ['≤', 'kleiner dan of gelijk aan'], ['grens', 'het getal waar de ongelijkheid omslaat']],
+  intro: [
+    { t: 'Net als een vergelijking', h: `<p>Je lost een ongelijkheid op met de balansmethode, net als een vergelijking:</p><div class="m">3${X} + 2 &gt; 14 → 3${X} &gt; 12 → ${X} &gt; 4</div>` },
+    { t: 'De extra regel', h: `<p>Deel of vermenigvuldig je met een <b>negatief</b> getal, dan klapt het teken om:</p><div class="m">${M}2${X} &lt; 6<br><small>beide kanten : ${M}2, teken klapt om</small><br>${X} &gt; ${M}3</div><p>Controleer met een getal: ${X} = 0 geeft ${M}2 · 0 = 0 &lt; 6 ✓.</p>` },
+  ],
+  mistakes: [[`${M}3${X} &gt; 12 → ${X} &gt; ${M}4`, `${M}3${X} &gt; 12 → ${X} &lt; ${M}4`, 'Delen door −3: het teken klapt om.']],
+  examples: [
+    { q: `5 ${M} 2${X} ≤ 11`, steps: [{ eq: `${M}2${X} ≤ 6`, why: `beide kanten ${M} 5` }, { eq: `${X} ≥ ${M}3`, why: `delen door ${M}2: teken klapt om` }, { eq: `Controle: ${X} = 0 geeft 5 ≤ 11 ✓` }] },
+  ],
+  summary: `<ul><li>Oplossen zoals een vergelijking</li><li>Delen/vermenigvuldigen met een negatief getal: teken omklappen</li><li>Controleer met een makkelijk getal</li></ul>`,
+  levels: { 2: { t: 'Nieuw: delen door een negatief getal', h: `<p>Nu kom je ook negatieve getallen voor ${X} tegen. Vergeet niet het teken om te klappen als je erdoor deelt.</p>` },
+    3: { t: 'Nieuw: de kleinste of grootste gehele oplossing', h: `<p>Soms wordt gevraagd naar het kleinste <b>gehele</b> getal dat voldoet. Los eerst op, en kijk dan:</p><div class="m">${X} &gt; 3,5 → het kleinste gehele getal is 4</div><div class="m">${X} &gt; 4 → het kleinste gehele getal is 5 (4 zelf niet!)</div>` } },
+  explain: 'Leg aan een leerling uit waarom het teken omklapt als je door een negatief getal deelt.',
+  gen(l) {
+    const neg = l >= 2 ? Math.random() < .6 : false;
+    const a = neg ? -R(2, 6) : R(2, 6), g = RN(-8, 8), b = RN(-10, 10), c = a * g + b, op = pick(['&lt;', '&gt;']);
+    const flip = a < 0, res = flip ? (op === '&lt;' ? '&gt;' : '&lt;') : op;
+    const steps = [{ eq: `${lin(a, 0)} ${op} ${fmt(c - b)}`, why: `beide kanten ${b > 0 ? M + ' ' + b : '+ ' + (-b)}` }, { eq: `${X} ${res} ${fmt(g)}`, why: `beide kanten : ${p(a)}${flip ? ', teken klapt om' : ''}` }];
+    if (l === 3) {
+      const wantMin = res === '&gt;', ans = wantMin ? g + 1 : g - 1;
+      return Q({ html: `${lin(a, b)} ${op} ${fmt(c)}`, label: `Wat is het ${wantMin ? 'kleinste' : 'grootste'} gehele getal ${X} dat voldoet?`, ans: new F(ans),
+        hints: ['Los eerst op zoals een vergelijking.', steps[1].why[0].toUpperCase() + steps[1].why.slice(1) + '.', `Je krijgt ${X} ${res} ${fmt(g)}. Is ${fmt(g)} zelf goed?`],
+        sol: [...steps, { eq: `${wantMin ? 'Kleinste' : 'Grootste'} geheel getal: ${fmt(ans)}`, why: `${fmt(g)} zelf voldoet niet, want het is strikt ${wantMin ? 'groter' : 'kleiner'}` }],
+        diag: x => x.eq(g) ? `${X} = ${fmt(g)} voldoet net niet: er staat ${res === '&gt;' ? 'groter dan' : 'kleiner dan'}, niet "gelijk aan".` : (x.eq(wantMin ? g - 1 : g + 1) ? 'Klapte het teken wel (of juist niet) om? Controleer met een getal.' : null) });
+    }
+    return C({ html: `${lin(a, b)} ${op} ${fmt(c)}`, label: 'Los op. Welke oplossing klopt?', options: [`${X} ${res} ${fmt(g)}`, `${X} ${res === '&lt;' ? '&gt;' : '&lt;'} ${fmt(g)}`, `${X} ${res} ${fmt(-g)}`, `${X} ${res === '&lt;' ? '&gt;' : '&lt;'} ${fmt(-g)}`],
+      hints: ['Los op zoals een vergelijking.', `Na de eerste stap: ${steps[0].eq}`, flip ? `Je deelt door ${p(a)}: een negatief getal, dus het teken klapt om.` : `Je deelt door ${a}: positief, het teken blijft.`],
+      sol: steps });
+  } },
+
+{ id: 'baas1', line: 1, boss: true, name: 'Algebraplein', sub: 'eindbaas lijn 1' },
+);
+
+/* ================= LIJN 2 · FUNCTIES EN GRAFIEKEN ================= */
+const FX = `${V('f')}(${X})`;
+STATIONS.push(
+/* ---------- 2.1 Functienotatie ---------- */
+{ id: 'fnot', line: 2, name: 'Functies en notatie', sub: 'f(x) lezen en invullen',
+  goals: [`De notatie ${FX} begrijpen`, `${V('f')}(3) uitrekenen`, 'Controleren of een punt op een grafiek ligt'],
+  why: `In HAVO B schrijf je formules bijna altijd als functie: ${FX} = … Met die notatie kun je kort opschrijven welk getal je invult. Elke grafiek die je tekent of onderzoekt, begint hier.`,
+  pre: 'Station 0.5 Formules invullen.',
+  words: [['functie', 'een regel die bij elke x precies één uitkomst geeft'], [FX, `"f van x": de uitkomst bij ${X}`], [`${V('f')}(3)`, `de uitkomst als je ${X} = 3 invult`], ['punt (a, b)', `ligt op de grafiek als ${V('f')}(a) = b`]],
+  intro: [
+    { t: 'Wat betekent f(x)?', h: `<p>${FX} is gewoon een andere naam voor ${V('y')}. Het voordeel: je kunt kort opschrijven wat je invult.</p><div class="m">${FX} = 2${X} + 1<br>${V('f')}(4) = 2 · 4 + 1 = 9</div>` },
+    { t: 'Ligt een punt op de grafiek?', h: `<p>Het punt (a, b) ligt op de grafiek als ${V('f')}(a) precies b is.</p><div class="m">${FX} = ${X2} ${M} 3, punt (2, 1)<br>${V('f')}(2) = 4 ${M} 3 = 1 ✓ ligt erop</div>` },
+  ],
+  mistakes: [[`${V('f')}(${M}3) bij ${FX} = ${X2}: ${M}9`, `${V('f')}(${M}3) = (${M}3)<sup>2</sup> = 9`, 'Haakjes om negatieve getallen, net als bij station 0.5.']],
+  examples: [
+    { q: `${FX} = ${quad(1, -4, 2)}, bereken ${V('f')}(${M}2)`, steps: [{ eq: `${V('f')}(${M}2) = (${M}2)<sup>2</sup> ${M} 4 · (${M}2) + 2`, why: 'invullen met haakjes' }, { eq: '= 4 + 8 + 2 = 14' }] },
+    { q: `Ligt (3, 5) op de grafiek van ${FX} = 3${X} ${M} 4?`, steps: [{ eq: `${V('f')}(3) = 9 ${M} 4 = 5`, why: 'vul de x van het punt in' }, { eq: 'Uitkomst 5 = y van het punt, dus ja' }] },
+  ],
+  summary: `<ul><li>${V('f')}(a): vul ${X} = a in</li><li>Negatieve getallen tussen haakjes</li><li>(a, b) ligt op de grafiek ⇔ ${V('f')}(a) = b</li></ul>`,
+  levels: { 2: { t: 'Nieuw: kwadratische functies', h: `<p>Nu krijg je functies met ${X2}. Let extra op negatieve getallen: (${M}3)<sup>2</sup> = 9.</p>` },
+    3: { t: 'Nieuw: ligt het punt erop?', h: `<p>Je krijgt een punt en moet beslissen of het op de grafiek ligt. Vul de x in en vergelijk de uitkomst met de y van het punt.</p>` } },
+  explain: 'Leg aan een leerling uit wat f(3) betekent.',
+  gen(l) {
+    if (l === 3 && Math.random() < .5) {
+      const a = pick([1, -1, 2]), b = RN(-6, 6), c = RN(-9, 9), x0 = RN(-4, 4), y = a * x0 * x0 + b * x0 + c, on = Math.random() < .5, y0 = on ? y : y + pick([-2, -1, 1, 2]);
+      return C({ html: `${FX} = ${quad(a, b, c)}<div class="f">punt ${P2(x0, y0)}</div>`, label: 'Ligt het punt op de grafiek van f?', options: [on ? 'Ja' : 'Nee', on ? 'Nee' : 'Ja'],
+        hints: [`Bereken ${V('f')}(${fmt(x0)}).`, `${V('f')}(${fmt(x0)}) = ${a === 1 ? '' : a === -1 ? M : a + ' · '}${p(x0)}<sup>2</sup> ${sg(b)} · ${p(x0)}${tail(c)}`, `Vergelijk de uitkomst met ${fmt(y0)}.`],
+        sol: [{ eq: `${V('f')}(${fmt(x0)}) = ${fmt(y)}` }, { eq: on ? `${fmt(y)} = ${fmt(y0)}, dus het punt ligt erop` : `${fmt(y)} ≠ ${fmt(y0)}, dus het punt ligt er niet op` }] });
+    }
+    if (l === 1) {
+      const a = RN(-6, 6), b = RN(-9, 9), x0 = RN(-6, 8), ans = a * x0 + b;
+      return Q({ html: `${FX} = ${lin(a, b)}<div class="f">${V('f')}(${fmt(x0)}) = ${QB}</div>`, ans: new F(ans),
+        hints: [`${V('f')}(${fmt(x0)}) betekent: vul ${X} = ${fmt(x0)} in.`, `${V('f')}(${fmt(x0)}) = ${fmt(a)} · ${p(x0)} ${sg(b)}`, `${fmt(a)} · ${p(x0)} = ${fmt(a * x0)}`],
+        sol: [{ eq: `${V('f')}(${fmt(x0)}) = ${fmt(a)} · ${p(x0)} ${sg(b)}` }, { eq: `= ${fmt(a * x0)} ${sg(b)} = ${fmt(ans)}` }],
+        diag: x => ans !== 0 && x.eq(-ans) ? SIGN_MSG : null });
+    }
+    const a = pick([1, 1, -1, 2]), b = RN(-6, 6), c = RN(-9, 9), x0 = RN(-5, -1), ans = a * x0 * x0 + b * x0 + c, wrong = -a * x0 * x0 + b * x0 + c;
+    return Q({ html: `${FX} = ${quad(a, b, c)}<div class="f">${V('f')}(${fmt(x0)}) = ${QB}</div>`, ans: new F(ans),
+      hints: ['Vul in met haakjes om het negatieve getal.', `${p(x0)}<sup>2</sup> = ${x0 * x0}`, `${V('f')}(${fmt(x0)}) = ${fmt(a * x0 * x0)} ${sg(b * x0)}${tail(c)}`],
+      sol: [{ eq: `= ${a === 1 ? '' : a === -1 ? M : a + ' · '}${p(x0)}<sup>2</sup> ${b < 0 ? M : '+'} ${Math.abs(b)} · ${p(x0)}${tail(c)}`, why: 'invullen' }, { eq: `= ${fmt(a * x0 * x0)} ${sg(b * x0)}${tail(c)} = ${fmt(ans)}` }],
+      diag: x => wrong !== ans && x.eq(wrong) ? `Haakjes vergeten: ${p(x0)}<sup>2</sup> = ${x0 * x0}.` : null });
+  } },
+
+/* ---------- 2.2 Lineaire functies ---------- */
+{ id: 'lijn', line: 2, name: 'Lineaire functies', sub: 'Richtingscoëfficiënt en startgetal',
+  goals: [`De vorm ${V('y')} = a${X} + b`, 'De richtingscoëfficiënt uit twee punten berekenen', 'Het startgetal b berekenen', 'De formule van een lijn door twee punten opstellen'],
+  why: 'Rechte lijnen zijn de eenvoudigste grafieken, maar ze komen overal terug: als raaklijn bij differentiëren (lijn 5), bij snijpunten en in meetkunde (lijn 6). De richtingscoëfficiënt is het begin van alles over "helling".',
+  pre: 'Station 0.6 Vergelijkingen en 0.3 Breuken.',
+  words: [['richtingscoëfficiënt (rc)', `a in ${V('y')} = a${X} + b: hoeveel ${V('y')} verandert als ${X} 1 groter wordt`], ['startgetal', `b: waar de lijn de ${V('y')}-as snijdt`], ['Δ (delta)', 'het verschil, bijvoorbeeld Δy = y₂ − y₁']],
+  intro: [
+    { t: 'Richtingscoëfficiënt', h: `<p>De rc is de helling: hoeveel je omhoog gaat per stap naar rechts.</p><div class="m">a = ${fr('Δy', 'Δx')} = ${fr(`y<sub>B</sub> ${M} y<sub>A</sub>`, `x<sub>B</sub> ${M} x<sub>A</sub>`)}</div><div class="m">A(1, 3), B(4, 9): a = ${fr(`9 ${M} 3`, `4 ${M} 1`)} = ${fr(6, 3)} = 2</div>` },
+    { t: 'Het startgetal b', h: `<p>Ken je a en een punt, dan vind je b door het punt in te vullen:</p><div class="m">${V('y')} = 2${X} + b door (1, 3)<br>3 = 2 · 1 + b → b = 1</div>` },
+  ],
+  mistakes: [[`a = ${fr('Δx', 'Δy')}`, `a = ${fr('Δy', 'Δx')}`, 'Verticaal gedeeld door horizontaal.'], [`A(2, 5), B(4, 1): a = ${fr(`5 ${M} 1`, `4 ${M} 2`)} = 2`, `a = ${fr(`1 ${M} 5`, `4 ${M} 2`)} = ${M}2`, 'Boven en onder in dezelfde volgorde aftrekken.']],
+  examples: [
+    { q: `Lijn door A(${M}1, 4) en B(3, ${M}4)`, steps: [{ eq: `a = ${fr(`${M}4 ${M} 4`, `3 ${M} ${M}1`)} = ${fr(`${M}8`, 4)} = ${M}2`, why: 'Δy / Δx' }, { eq: `4 = ${M}2 · ${M}1 + b → 4 = 2 + b → b = 2`, why: 'punt A invullen' }, { eq: `${V('y')} = ${M}2${X} + 2` }] },
+  ],
+  summary: `<ul><li>a = Δy / Δx (zelfde volgorde boven en onder)</li><li>b: vul een punt in en los op</li><li>a > 0 stijgend, a < 0 dalend</li></ul>`,
+  levels: { 2: { t: 'Nieuw: breuken als richtingscoëfficiënt', h: `<p>De rc hoeft geen heel getal te zijn: A(0, 1) en B(3, 3) geven a = ${fr(2, 3)}. Typ dat als 2/3.</p>` },
+    3: { t: 'Nieuw: het startgetal berekenen', h: `<p>Bereken eerst a, vul daarna een punt in om b te vinden.</p>` } },
+  explain: 'Leg aan een leerling uit wat de richtingscoëfficiënt van een lijn vertelt.',
+  gen(l) {
+    let x1, x2, y1, y2;
+    do { x1 = R(-6, 6); x2 = R(-6, 6); } while (x1 === x2);
+    const a = l === 1 ? new F(RN(-5, 5)) : new F(RN(-6, 6), R(1, 4)), dx = x2 - x1;
+    y1 = R(-8, 8); y2 = y1 + num(a.mul(dx));
+    if (!Number.isInteger(y2)) { const m = a.d; x2 = x1 + m * pick([1, -1]); y2 = y1 + num(a.mul(x2 - x1)); }
+    const A = `A${P2(x1, y1)} en B${P2(x2, y2)}`, sl = new F(y2 - y1, x2 - x1);
+    const s1 = { eq: `a = ${fr(`${fmt(y2)} ${M} ${p(y1)}`, `${fmt(x2)} ${M} ${p(x1)}`)} = ${fr(fmt(y2 - y1), fmt(x2 - x1))} = ${frF(sl)}`, why: 'Δy / Δx' };
+    if (l < 3) return Q({ html: A, label: 'Bereken de richtingscoëfficiënt van de lijn door', ans: sl, tip: 'Typ een breuk met /, bijvoorbeeld 2/3',
+      hints: ['a = Δy / Δx.', `Δy = ${fmt(y2)} ${M} ${p(y1)} = ${fmt(y2 - y1)}`, `Δx = ${fmt(x2)} ${M} ${p(x1)} = ${fmt(x2 - x1)}`], sol: [s1],
+      diag: x => y2 !== y1 && x.eq(new F(x2 - x1, y2 - y1)) && !sl.eq(new F(x2 - x1, y2 - y1)) ? 'Je hebt Δx / Δy gedaan. Het is andersom: verticaal gedeeld door horizontaal.' : (x.eq(new F(-sl.n, sl.d)) && sl.n !== 0 ? 'Let op het teken. Trek boven en onder in dezelfde volgorde af.' : null) });
+    const b = new F(y1).sub(sl.mul(x1));
+    return Q({ html: A, label: `De lijn door deze punten is ${V('y')} = a${X} + b. Bereken b.`, ans: b, tip: 'Typ een breuk met /, bijvoorbeeld 2/3',
+      hints: ['Bereken eerst a = Δy / Δx.', `a = ${frF(sl)}. Vul nu punt A in: ${fmt(y1)} = ${frF(sl)} · ${p(x1)} + b`, `${frF(sl)} · ${p(x1)} = ${frF(sl.mul(x1))}`],
+      sol: [s1, { eq: `${fmt(y1)} = ${frF(sl)} · ${p(x1)} + b`, why: 'punt A invullen' }, { eq: `b = ${frF(b)}` }],
+      diag: x => x.eq(sl) ? 'Dat is a. Gevraagd is b: vul nog een punt in.' : null });
+  } },
+
+/* ---------- 2.3 Snijpunten ---------- */
+{ id: 'snij', line: 2, name: 'Snijpunten', sub: 'Met de assen en met elkaar',
+  goals: [`Snijpunt met de ${V('y')}-as: vul ${X} = 0 in`, `Snijpunt met de ${X}-as: los ${V('y')} = 0 op`, 'Snijpunt van twee lijnen: stel de formules gelijk'],
+  why: 'Waar snijden twee grafieken elkaar? Dat is een van de meest gestelde vragen op het HAVO B-examen. Het antwoord vind je altijd door een vergelijking op te lossen.',
+  pre: 'Station 0.6 Vergelijkingen en 2.2 Lineaire functies.',
+  words: [['snijpunt', 'een punt dat op beide grafieken ligt'], [`${X}-as`, `de lijn ${V('y')} = 0`], [`${V('y')}-as`, `de lijn ${X} = 0`]],
+  intro: [
+    { t: 'Snijpunten met de assen', h: `<div class="m">${V('y')}-as: ${X} = 0 invullen<br>${V('y')} = 3 · 0 ${M} 6 = ${M}6 → (0, ${M}6)</div><div class="m">${X}-as: ${V('y')} = 0 oplossen<br>3${X} ${M} 6 = 0 → ${X} = 2 → (2, 0)</div>` },
+    { t: 'Twee lijnen snijden', h: `<p>Stel de formules gelijk aan elkaar en los op:</p><div class="m">2${X} + 1 = ${M}${X} + 7<br>3${X} = 6 → ${X} = 2<br>${V('y')} = 2 · 2 + 1 = 5 → (2, 5)</div><p>Vergeet de ${V('y')} niet te berekenen!</p>` },
+  ],
+  mistakes: [[`Snijpunt met ${X}-as: vul ${X} = 0 in`, `Snijpunt met ${X}-as: ${V('y')} = 0`, `Op de ${X}-as is ${V('y')} nul.`]],
+  examples: [
+    { q: `${V('y')} = 4${X} ${M} 3 en ${V('y')} = ${X} + 9`, steps: [{ eq: `4${X} ${M} 3 = ${X} + 9`, why: 'gelijkstellen' }, { eq: `3${X} = 12 → ${X} = 4` }, { eq: `${V('y')} = 4 + 9 = 13 → (4, 13)`, why: 'invullen in een van beide' }] },
+  ],
+  summary: `<ul><li>${V('y')}-as: ${X} = 0</li><li>${X}-as: ${V('y')} = 0</li><li>Twee grafieken: gelijkstellen, oplossen, ${V('y')} uitrekenen</li></ul>`,
+  levels: { 2: { t: 'Nieuw: twee lijnen', h: `<p>Stel de twee formules gelijk aan elkaar. Je krijgt een vergelijking zoals bij station 0.6.</p>` }, 3: { t: `Nieuw: ook de ${V('y')}-coördinaat`, h: `<p>Gevraagd is nu de ${V('y')} van het snijpunt. Bereken eerst ${X} en vul die in een van de formules in.</p>` } },
+  explain: 'Leg aan een leerling uit hoe je het snijpunt van twee lijnen vindt.',
+  gen(l) {
+    if (l === 1) {
+      const a = RN(-6, 6), b = RN(-12, 12), xas = Math.random() < .6, ans = xas ? new F(-b, a) : new F(b);
+      return Q({ html: `${V('y')} = ${lin(a, b)}`, label: xas ? `Bereken de ${X}-coördinaat van het snijpunt met de ${X}-as` : `Bereken de ${V('y')}-coördinaat van het snijpunt met de ${V('y')}-as`, ans, tip: xas ? 'Typ een breuk met /, bijvoorbeeld 5/2' : undefined,
+        hints: [xas ? `Op de ${X}-as is ${V('y')} = 0.` : `Op de ${V('y')}-as is ${X} = 0.`, xas ? `${lin(a, b)} = 0` : `${V('y')} = ${fmt(a)} · 0 ${sg(b)}`, xas ? `${lin(a, 0)} = ${fmt(-b)}` : 'Wat blijft er over?'],
+        sol: xas ? [{ eq: `${lin(a, b)} = 0` }, { eq: `${lin(a, 0)} = ${fmt(-b)}` }, { eq: `${X} = ${frF(ans)}` }] : [{ eq: `${V('y')} = ${fmt(a)} · 0 ${sg(b)} = ${fmt(b)}` }],
+        diag: x => xas && x.eq(b) ? `Dat is het snijpunt met de ${V('y')}-as. Voor de ${X}-as los je ${V('y')} = 0 op.` : (xas && x.eq(new F(b, a)) ? SIGN_MSG : null) });
+    }
+    let a, c; do { a = RN(-6, 6); c = RN(-6, 6); } while (a === c);
+    const s = RN(-6, 6), b = RN(-10, 10), d = (a - c) * s + b, yv = a * s + b, askY = l === 3;
+    return Q({ html: `${V('y')} = ${lin(a, b)} &nbsp;en&nbsp; ${V('y')} = ${lin(c, d)}`, label: `Bereken de ${askY ? V('y') : X}-coördinaat van het snijpunt`, ans: new F(askY ? yv : s),
+      hints: ['Stel de formules gelijk aan elkaar.', `${lin(a, b)} = ${lin(c, d)}`, `${lin(a - c, 0)} = ${fmt(d - b)}`],
+      sol: [{ eq: `${lin(a, b)} = ${lin(c, d)}`, why: 'gelijkstellen' }, { eq: `${lin(a - c, 0)} = ${fmt(d - b)}` }, { eq: `${X} = ${fmt(s)}` }, ...(askY ? [{ eq: `${V('y')} = ${fmt(a)} · ${p(s)} ${sg(b)} = ${fmt(yv)}`, why: 'invullen' }] : [])],
+      diag: x => askY && x.eq(s) && s !== yv ? `Dat is de ${X}. Vul hem nog in om ${V('y')} te krijgen.` : (!askY && x.eq(yv) && s !== yv ? `Dat is de ${V('y')}. Gevraagd is de ${X}.` : null) });
+  } },
+
+/* ---------- 2.4 Parabolen ---------- */
+{ id: 'parab', line: 2, name: 'Parabolen', sub: 'Dal, berg en de top',
+  goals: [`De vorm ${V('y')} = a${X2} + b${X} + c`, 'Dalparabool of bergparabool zien aan a', `De top berekenen met ${X} = ${fr(`${M}b`, '2a')}`, 'Nulpunten vinden'],
+  why: 'Parabolen zijn de belangrijkste grafieken van HAVO B na rechte lijnen. Vragen als "wat is de maximale hoogte" of "wanneer is de winst het grootst" gaan over de top van een parabool.',
+  pre: 'Station 2.1 Functies en 1.4 Kwadratische vergelijkingen.',
+  words: [['parabool', `de grafiek van ${V('y')} = a${X2} + b${X} + c`], ['dalparabool', 'a > 0: een U, de top is een minimum'], ['bergparabool', 'a < 0: een ∩, de top is een maximum'], ['symmetrieas', 'de verticale lijn door de top']],
+  intro: [
+    { t: 'Dal of berg', h: `<svg viewBox="0 0 300 110" style="width:100%"><path d="M20 10 Q70 190 120 10" fill="none" stroke="#00933C" stroke-width="4"/><path d="M180 100 Q230 -80 280 100" fill="none" stroke="#EE352E" stroke-width="4"/><text x="70" y="106" text-anchor="middle" font-size="13">a &gt; 0: dal</text><text x="230" y="20" text-anchor="middle" font-size="13">a &lt; 0: berg</text></svg>` },
+    { t: 'De top', h: `<div class="m">${X}<sub>top</sub> = ${fr(`${M}b`, '2a')}</div><p>Vul die ${X} daarna in om de ${V('y')} van de top te vinden.</p><div class="m">${V('y')} = ${X2} ${M} 6${X} + 5<br>${X}<sub>top</sub> = ${fr(6, 2)} = 3, ${V('y')}<sub>top</sub> = 9 ${M} 18 + 5 = ${M}4</div>` },
+  ],
+  mistakes: [[`${X}<sub>top</sub> = ${fr('b', '2a')}`, `${X}<sub>top</sub> = ${fr(`${M}b`, '2a')}`, 'Vergeet het minteken niet.']],
+  examples: [
+    { q: `${V('y')} = ${M}2${X2} + 8${X} + 1`, steps: [{ eq: `a = ${M}2 < 0: bergparabool` }, { eq: `${X}<sub>top</sub> = ${fr(`${M}8`, `2 · ${M}2`)} = 2` }, { eq: `${V('y')}<sub>top</sub> = ${M}8 + 16 + 1 = 9`, why: 'maximum 9' }] },
+  ],
+  summary: `<ul><li>a > 0 dal (minimum), a < 0 berg (maximum)</li><li>${X}<sub>top</sub> = −b / 2a</li><li>Snijpunt ${V('y')}-as: (0, c)</li><li>Nulpunten: ${V('y')} = 0 oplossen</li></ul>`,
+  levels: { 2: { t: 'Nieuw: de x van de top', h: `<p>Bereken ${X}<sub>top</sub> = ${fr(`${M}b`, '2a')}. Let op mintekens: bij b = ${M}6 wordt ${M}b = 6.</p>` }, 3: { t: 'Nieuw: de y van de top', h: `<p>Vul ${X}<sub>top</sub> in de formule in. Dat is het maximum of minimum.</p>` } },
+  explain: 'Leg aan een leerling uit hoe je aan de formule ziet of een parabool een dal of een berg is.',
+  gen(l) {
+    const a = pick([1, 2, -1, -2, 3, -3]), b = RN(-10, 10), c = RN(-9, 9);
+    if (l === 1) {
+      if (Math.random() < .5) return C({ html: `${V('y')} = ${quad(a, b, c)}`, label: 'Is dit een dalparabool of een bergparabool?', options: [a > 0 ? 'Dalparabool' : 'Bergparabool', a > 0 ? 'Bergparabool' : 'Dalparabool'],
+        hints: [`Kijk naar het getal voor ${X2}.`, `a = ${fmt(a)}`, 'a > 0: dal, a < 0: berg'], sol: [{ eq: `a = ${fmt(a)} ${a > 0 ? '> 0: dalparabool' : '< 0: bergparabool'}` }] });
+      return Q({ html: `${V('y')} = ${quad(a, b, c)}`, label: `Bereken de ${V('y')}-coördinaat van het snijpunt met de ${V('y')}-as`, ans: new F(c),
+        hints: [`Op de ${V('y')}-as is ${X} = 0.`, `${X2} en ${X} worden dan 0.`, 'Alleen c blijft over.'], sol: [{ eq: `${V('y')} = ${fmt(a)} · 0 ${sg(b)} · 0 ${sg(c)} = ${fmt(c)}` }] });
+    }
+    const xt = new F(-b, 2 * a), yt = xt.mul(xt).mul(a).add(xt.mul(b)).add(c);
+    if (l === 2) return Q({ html: `${V('y')} = ${quad(a, b, c)}`, label: `Bereken de ${X}-coördinaat van de top`, ans: xt, tip: 'Typ een breuk met /, bijvoorbeeld 5/2',
+      hints: [`${X}<sub>top</sub> = ${fr(`${M}b`, '2a')}`, `a = ${fmt(a)}, b = ${fmt(b)}`, `${X}<sub>top</sub> = ${fr(fmt(-b), `2 · ${p(a)}`)}`],
+      sol: [{ eq: `${X}<sub>top</sub> = ${fr(fmt(-b), 2 * a)} = ${frF(xt)}` }], diag: x => x.eq(new F(b, 2 * a)) && b !== 0 ? 'Vergeet het minteken: het is −b / 2a.' : (x.eq(new F(-b, a)) ? 'Je moet delen door 2a, niet door a.' : null) });
+    return Q({ html: `${V('y')} = ${quad(a, b, c)}`, label: `Bereken de ${V('y')}-coördinaat van de top (${a > 0 ? 'het minimum' : 'het maximum'})`, ans: yt, tip: 'Typ een breuk met /, bijvoorbeeld 9/4',
+      hints: [`Bereken eerst ${X}<sub>top</sub> = ${fr(`${M}b`, '2a')}.`, `${X}<sub>top</sub> = ${frF(xt)}`, `Vul ${X} = ${frF(xt)} in de formule in.`],
+      sol: [{ eq: `${X}<sub>top</sub> = ${frF(xt)}` }, { eq: `${V('y')}<sub>top</sub> = ${frF(yt)}`, why: 'invullen' }], diag: x => x.eq(xt) && !xt.eq(yt) ? `Dat is de ${X} van de top. Vul hem nog in.` : null });
+  } },
+
+/* ---------- 2.5 Verschuiven en topvorm ---------- */
+{ id: 'transf', line: 2, name: 'Verschuiven en topvorm', sub: 'y = a(x − p)² + q',
+  goals: [`De topvorm ${V('y')} = a(${X} ${M} p)<sup>2</sup> + q`, 'De top direct aflezen: (p, q)', 'Een grafiek verschuiven naar links, rechts, omhoog en omlaag'],
+  why: 'Met de topvorm lees je de top af zonder te rekenen. En verschuiven werkt voor álle functies: in lijn 3 en 4 verschuif je exponentiële functies en sinussen op dezelfde manier.',
+  pre: 'Station 2.4 Parabolen en 1.2 Merkwaardige producten.',
+  words: [['topvorm', `${V('y')} = a(${X} ${M} p)<sup>2</sup> + q`], ['verschuiving', 'de grafiek als geheel verplaatsen'], ['translatie', 'een ander woord voor verschuiving']],
+  intro: [
+    { t: 'Topvorm', h: `<div class="m">${V('y')} = 2(${X} ${M} 3)<sup>2</sup> + 5 → top (3, 5)</div><p>Let op het teken: bij (${X} + 3) is p = ${M}3.</p><div class="m">${V('y')} = (${X} + 3)<sup>2</sup> ${M} 1 → top (${M}3, ${M}1)</div>` },
+    { t: 'Verschuiven', h: `<ul><li><b>r naar rechts</b>: vervang ${X} door (${X} ${M} r)</li><li><b>r naar links</b>: vervang ${X} door (${X} + r)</li><li><b>u omhoog</b>: tel u op bij de hele formule</li></ul><div class="m">${V('y')} = ${X2}, 4 naar rechts en 2 omlaag<br>${V('y')} = (${X} ${M} 4)<sup>2</sup> ${M} 2</div><p>Naar rechts geeft een min: dat voelt gek, maar controleer het: de top ligt nu bij ${X} = 4.</p>` },
+  ],
+  mistakes: [[`${V('y')} = (${X} + 2)<sup>2</sup>: top bij ${X} = 2`, `top bij ${X} = ${M}2`, `Bij ${X} = ${M}2 wordt (${X} + 2) nul.`], ['3 naar rechts: (x + 3)²', `3 naar rechts: (${X} ${M} 3)<sup>2</sup>`, 'Naar rechts geeft een min.']],
+  examples: [
+    { q: `${V('y')} = ${M}(${X} + 4)<sup>2</sup> + 7`, steps: [{ eq: `p = ${M}4, q = 7`, why: `(${X} + 4) = (${X} ${M} ${M}4)` }, { eq: `top (${M}4, 7)`, why: 'a < 0: maximum' }] },
+  ],
+  summary: `<ul><li>${V('y')} = a(${X} ${M} p)² + q: top (p, q)</li><li>r naar rechts: ${X} → ${X} ${M} r</li><li>r naar links: ${X} → ${X} + r</li><li>u omhoog: + u</li></ul>`,
+  levels: { 2: { t: 'Nieuw: zelf verschuiven', h: `<p>Nu schrijf je zelf de nieuwe formule op na een verschuiving. Onthoud: rechts is min binnen de haakjes.</p>` }, 3: { t: `Nieuw: invullen in de topvorm`, h: `<p>Bereken ${V('y')} bij een gegeven ${X} in de topvorm. Werk eerst de haakjes uit, dan het kwadraat, dan keer a, dan plus q.</p>` } },
+  explain: 'Leg aan een leerling uit waarom (x − 3)² een verschuiving naar rechts is.',
+  gen(l) {
+    const pp = RN(-8, 8), q = R(-9, 9), a = pick([1, 1, 2, -1, -3]);
+    const form = `${a === 1 ? '' : a === -1 ? M : a}(${lin(1, -pp)})<sup>2</sup>${tail(q)}`;
+    if (l === 1) {
+      const askX = Math.random() < .6;
+      return Q({ html: `${V('y')} = ${form}`, label: `Wat is de ${askX ? X : V('y')}-coördinaat van de top?`, ans: new F(askX ? pp : q),
+        hints: ['Top van a(x − p)² + q is (p, q).', `Schrijf (${lin(1, -pp)}) als (${X} ${M} ${p(pp)}).`, askX ? `p = ${fmt(pp)}` : 'q is het losse getal achteraan.'],
+        sol: [{ eq: `top (${fmt(pp)}, ${fmt(q)})` }], diag: x => askX && x.eq(-pp) ? `Let op het teken: bij (${lin(1, -pp)}) hoort ${X} = ${fmt(pp)}, want dan staat er 0.` : null });
+    }
+    if (l === 2) {
+      const r = RN(-7, 7), u = RN(-7, 7), askIn = Math.random() < .6;
+      return Q({ html: `De grafiek van ${V('y')} = ${X2} wordt ${Math.abs(r)} naar ${r > 0 ? 'rechts' : 'links'} en ${Math.abs(u)} ${u > 0 ? 'omhoog' : 'omlaag'} geschoven.<div class="f">${V('y')} = ${askIn ? `(${X} + ${QB})<sup>2</sup>${tail(u)}` : `(${lin(1, -r)})<sup>2</sup> + ${QB}`}</div>`, txt: true, ans: new F(askIn ? -r : u), tip: BOXTIP,
+        hints: [`${Math.abs(r)} naar ${r > 0 ? 'rechts' : 'links'}: vervang ${X} door (${lin(1, -r)}).`, `${Math.abs(u)} ${u > 0 ? 'omhoog' : 'omlaag'}: ${u > 0 ? 'tel' : 'trek'} ${Math.abs(u)} ${u > 0 ? 'op' : 'af'}.`, `De nieuwe top ligt bij (${fmt(r)}, ${fmt(u)}).`],
+        sol: [{ eq: `${V('y')} = (${lin(1, -r)})<sup>2</sup>${tail(u)}`, why: `top (${fmt(r)}, ${fmt(u)})` }],
+        diag: x => askIn && x.eq(r) ? `Naar ${r > 0 ? 'rechts' : 'links'} geeft ${r > 0 ? 'een min' : 'een plus'} binnen de haakjes.` : null });
+    }
+    const x0 = RN(-5, 5), ans = a * (x0 - pp) ** 2 + q;
+    return Q({ html: `${V('y')} = ${form}`, label: `Bereken ${V('y')} als ${X} = ${fmt(x0)}`, ans: new F(ans),
+      hints: ['Eerst de haakjes, dan het kwadraat, dan keer a, dan + q.', `${fmt(x0)} ${M} ${p(pp)} = ${fmt(x0 - pp)}`, `${p(x0 - pp)}<sup>2</sup> = ${(x0 - pp) ** 2}`],
+      sol: [{ eq: `${V('y')} = ${a === 1 ? '' : a === -1 ? M : a + ' · '}(${fmt(x0)} ${M} ${p(pp)})<sup>2</sup>${tail(q)}` }, { eq: `= ${a === 1 ? '' : a === -1 ? M : a + ' · '}${(x0 - pp) ** 2}${tail(q)} = ${fmt(ans)}` }],
+      diag: x => x.eq(a * (x0 + pp) ** 2 + q) && pp !== 0 && x0 !== 0 ? 'Let op het teken binnen de haakjes.' : null });
+  } },
+
+{ id: 'baas2', line: 2, boss: true, name: 'Functiepark', sub: 'eindbaas lijn 2' },
+);
+
+/* ================= LIJN 3 · EXPONENTIEEL EN LOG ================= */
+const N_ = V('N'), T_ = V('t');
+STATIONS.push(
+/* ---------- 3.1 Groeifactor ---------- */
+{ id: 'groeif', line: 3, name: 'Groeifactor en procenten', sub: 'Van procent naar factor',
+  goals: ['Een procentuele toename omzetten in een groeifactor', 'Een afname omzetten in een groeifactor', 'Een groeifactor terugvertalen naar procenten', 'Weten waarom je procenten niet mag optellen'],
+  why: 'Alles wat met een vast percentage groeit of krimpt (geld op de bank, bevolking, medicijnen in je bloed) beschrijf je met een groeifactor. Het is de bouwsteen van alle exponentiële formules in deze lijn.',
+  pre: 'Lijn 0. Een rekenmachine helpt.',
+  words: [['groeifactor g', 'het getal waarmee je per periode vermenigvuldigt'], ['toename', 'g > 1'], ['afname', '0 < g < 1'], ['procent', 'per honderd: 5% = 0,05']],
+  intro: [
+    { t: 'Van procent naar factor', h: `<div class="m">+5% → g = 1 + 0,05 = 1,05</div><div class="m">${M}12% → g = 1 ${M} 0,12 = 0,88</div><p>Nieuw = oud × g. Dus 200 met 5% erbij is 200 × 1,05 = 210.</p>` },
+    { t: 'Niet optellen!', h: `<p>Twee keer 10% erbij is <b>geen</b> 20%:</p><div class="m">1,10 × 1,10 = 1,21 → +21%</div><p>Het tweede jaar krijg je ook procenten over de groei van het eerste jaar.</p>` },
+  ],
+  mistakes: [['12% afname: g = 0,12', 'g = 1 − 0,12 = 0,88', 'Bij afname houd je 88% over.'], ['2 × 10% erbij = 20%', '1,1 × 1,1 = 1,21: 21% erbij', 'Groeifactoren vermenigvuldig je.']],
+  examples: [
+    { q: 'Een fiets van €400 wordt 15% goedkoper. Nieuwe prijs?', steps: [{ eq: 'g = 1 − 0,15 = 0,85' }, { eq: '400 × 0,85 = 340', why: 'nieuw = oud × g' }] },
+    { q: 'g = 0,93 per jaar. Hoeveel procent per jaar?', steps: [{ eq: '0,93 = 1 − 0,07' }, { eq: '7% afname per jaar' }] },
+  ],
+  summary: `<ul><li>+p% → g = 1 + p/100</li><li>${M}p% → g = 1 − p/100</li><li>Na n periodes: g<sup>n</sup></li></ul>`,
+  levels: { 2: { t: 'Nieuw: van factor naar procent', h: `<p>Nu krijg je de groeifactor en geef je het percentage. g = 1,08 is +8%, g = 0,75 is ${M}25%.</p>` }, 3: { t: 'Nieuw: meerdere stappen', h: `<p>Twee veranderingen achter elkaar: vermenigvuldig de groeifactoren.</p><div class="m">+20% en dan ${M}20%: 1,2 × 0,8 = 0,96 → ${M}4%</div>` } },
+  explain: 'Leg aan een leerling uit waarom twee keer 10% erbij geen 20% is.',
+  gen(l) {
+    if (l === 1) {
+      const pc = R(1, 60), up = Math.random() < .5, g = new F(up ? 100 + pc : 100 - pc, 100);
+      return Q({ html: `${up ? 'Toename' : 'Afname'} van ${pc}% per jaar`, label: 'Wat is de groeifactor per jaar?', ans: g, ansText: dec(num(g), 2), tip: 'Typ een kommagetal, bijvoorbeeld 1,05',
+        hints: [up ? 'Bij toename: g = 1 + het percentage als kommagetal.' : 'Bij afname: g = 1 − het percentage als kommagetal.', `${pc}% = ${dec(pc / 100, 2)}`, `g = 1 ${up ? '+' : M} ${dec(pc / 100, 2)}`],
+        sol: [{ eq: `g = 1 ${up ? '+' : M} ${dec(pc / 100, 2)} = ${dec(num(g), 2)}` }],
+        diag: x => !up && x.eq(new F(pc, 100)) ? `Bij ${pc}% afname houd je ${100 - pc}% over: g = ${dec((100 - pc) / 100, 2)}.` : (x.eq(pc) ? 'Schrijf het als groeifactor, een getal rond de 1.' : null) });
+    }
+    if (l === 2) {
+      const pc = RN(-60, 60), g = (100 + pc) / 100;
+      return Q({ html: `g = ${dec(g, 2)}`, label: 'Met hoeveel procent verandert het per periode?', ans: new F(pc), tip: 'Bij een afname typ je een min, bijvoorbeeld −15',
+        hints: ['Trek 1 af van de groeifactor.', `${dec(g, 2)} ${M} 1 = ${dec(g - 1, 2)}`, 'Maak er procenten van: keer 100.'],
+        sol: [{ eq: `${dec(g, 2)} ${M} 1 = ${dec(g - 1, 2)}` }, { eq: `${fmt(pc)}%`, why: pc > 0 ? 'toename' : 'afname' }],
+        diag: x => x.eq(100 + pc) ? `Je hebt ${100 + pc}% gevonden: dat is wat je overhoudt. De verandering is ${fmt(pc)}%.` : (x.eq(-pc) ? SIGN_MSG : null) });
+    }
+    const p1 = RN(-30, 40), p2 = RN(-30, 40), g = (100 + p1) * (100 + p2) / 10000, tot = Math.round((g - 1) * 10000) / 100;
+    return Q({ html: `Eerst ${p1 > 0 ? '+' : M}${Math.abs(p1)}%, daarna ${p2 > 0 ? '+' : M}${Math.abs(p2)}%`, label: 'Met hoeveel procent is het in totaal veranderd?', ans: new F(Math.round(tot * 100), 100), ansText: dec(tot, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1'), tip: 'Bij een afname typ je een min. Kommagetal mag.',
+      hints: ['Vermenigvuldig de groeifactoren, tel de procenten niet op.', `${dec((100 + p1) / 100, 2)} × ${dec((100 + p2) / 100, 2)}`, `= ${dec(g, 4)}`],
+      sol: [{ eq: `${dec((100 + p1) / 100, 2)} × ${dec((100 + p2) / 100, 2)} = ${dec(g, 4)}` }, { eq: `${dec(g, 4)} ${M} 1 = ${dec(g - 1, 4)} → ${dec(tot, 2)}%` }],
+      diag: x => x.eq(p1 + p2) && p1 * p2 !== 0 ? 'Procenten mag je niet optellen. Vermenigvuldig de groeifactoren.' : null });
+  } },
+
+/* ---------- 3.2 Exponentiële formules ---------- */
+{ id: 'expf', line: 3, name: 'Exponentiële formules', sub: 'N = b · g^t',
+  goals: [`De formule ${N_} = b · g<sup>${T_}</sup>`, 'Beginwaarde en groeifactor aflezen', 'Waarden uitrekenen voor een gegeven tijd', 'Bepalen wanneer een grens wordt gepasseerd'],
+  why: 'Exponentiële groei is een van de vier grote functiesoorten van HAVO B. Je ziet het bij rente, bacteriën, afkoelende koffie en radioactief verval. Dit is de formule die je daarvoor gebruikt.',
+  pre: 'Station 3.1 Groeifactor en 0.4 Machten.',
+  words: [['beginwaarde b', `de waarde op ${T_} = 0`], ['groeifactor g', 'waarmee je per tijdseenheid vermenigvuldigt'], ['exponent', `${T_}: de tijd staat bóven`]],
+  intro: [
+    { t: 'De formule', h: `<div class="m">${N_} = b · g<sup>${T_}</sup></div><p>b is de beginwaarde, g de groeifactor, ${T_} de tijd. Let op de volgorde: eerst de macht, dan keer b.</p><div class="m">${N_} = 500 · 1,1<sup>${T_}</sup>, ${T_} = 2 → 500 · 1,21 = 605</div>` },
+    { t: 'Geen keer!', h: `<p>g<sup>${T_}</sup> is niet g · ${T_}. Bij g = 2 en ${T_} = 5 is het 2<sup>5</sup> = 32, niet 10.</p>` },
+  ],
+  mistakes: [[`500 · 1,1<sup>2</sup> = 550<sup>2</sup>`, `500 · 1,1<sup>2</sup> = 500 · 1,21 = 605`, 'Eerst de macht, dan vermenigvuldigen.']],
+  examples: [
+    { q: `${N_} = 80 · 0,5<sup>${T_}</sup>, ${T_} = 3`, steps: [{ eq: '0,5<sup>3</sup> = 0,125' }, { eq: `${N_} = 80 · 0,125 = 10` }] },
+  ],
+  summary: `<ul><li>${N_} = b · g<sup>${T_}</sup></li><li>b op ${T_} = 0, g per tijdseenheid</li><li>Eerst g<sup>${T_}</sup>, dan keer b</li></ul>`,
+  levels: { 2: { t: 'Nieuw: kommagetallen', h: `<p>Nu is g een kommagetal en rond je af. Gebruik je rekenmachine: eerst de macht, dan keer b.</p>` }, 3: { t: 'Nieuw: wanneer wordt het groter dan…?', h: `<p>Probeer ${T_} = 1, 2, 3, … tot je de grens passeert. Zo vind je het eerste hele jaar.</p>` } },
+  explain: 'Leg aan een leerling uit wat b en g betekenen in N = b · g^t.',
+  gen(l) {
+    if (l === 1) {
+      const g = pick([2, 3, 2, 10]), b = pick([1, 2, 3, 5, 10, 20, 50, 100]), t = g === 10 ? R(1, 3) : R(1, g === 3 ? 4 : 6), ans = b * g ** t;
+      return Q({ html: `${N_} = ${b} · ${g}<sup>${T_}</sup>`, label: `Bereken ${N_} als ${T_} = ${t}`, ans: new F(ans),
+        hints: ['Eerst de macht, dan keer de beginwaarde.', `${g}<sup>${t}</sup> = ${g ** t}`, `${b} · ${g ** t}`],
+        sol: [{ eq: `${g}<sup>${t}</sup> = ${g ** t}` }, { eq: `${N_} = ${b} · ${g ** t} = ${ans}` }],
+        diag: x => x.eq(b * g * t) && b * g * t !== ans ? `${g}<sup>${t}</sup> is niet ${g} · ${t}.` : (x.eq((b * g) ** t) && (b * g) ** t !== ans ? 'Eerst de macht, dan pas keer b.' : null) });
+    }
+    if (l === 2) {
+      const g = pick([1.05, 1.1, 1.2, 1.5, 0.8, 0.9, 0.75, 0.6]), b = pick([100, 250, 400, 1000, 1500, 2000]), t = R(2, 8), v = b * g ** t;
+      return Qa({ html: `${N_} = ${b} · ${dec(g, 2)}<sup>${T_}</sup>`, label: `Bereken ${N_} als ${T_} = ${t}`, approx: v, dec: 0,
+        hints: ['Eerst de macht, dan keer de beginwaarde.', `${dec(g, 2)}<sup>${t}</sup> ≈ ${dec(g ** t, 4)}`, `${b} · ${dec(g ** t, 4)}`],
+        sol: [{ eq: `${dec(g, 2)}<sup>${t}</sup> ≈ ${dec(g ** t, 4)}` }, { eq: `${N_} ≈ ${dec(v, 0)}` }],
+        diag: x => near(x, b * g * t, .6) ? `${dec(g, 2)}<sup>${t}</sup> is niet ${dec(g, 2)} · ${t}.` : null });
+    }
+    const up = Math.random() < .5, g = up ? pick([1.1, 1.2, 1.25, 1.5, 2]) : pick([0.5, 0.8, 0.75, 0.9]), b = pick([100, 200, 500, 1000]);
+    let t = 1; const target = up ? b * pick([3, 5, 10]) : b * pick([0.1, 0.2, 0.3]);
+    while (up ? b * g ** t <= target : b * g ** t >= target) t++;
+    return Q({ html: `${N_} = ${b} · ${dec(g, 2)}<sup>${T_}</sup>`, label: `Na hoeveel hele jaren is ${N_} voor het eerst ${up ? 'groter' : 'kleiner'} dan ${dec(target, 0)}?`, ans: new F(t),
+      hints: [`Probeer ${T_} = 1, 2, 3, … met je rekenmachine.`, `${T_} = ${t - 1}: ${N_} ≈ ${dec(b * g ** (t - 1), 1)}`, `${T_} = ${t}: ${N_} ≈ ${dec(b * g ** t, 1)}`],
+      sol: [{ eq: `${T_} = ${t - 1}: ${N_} ≈ ${dec(b * g ** (t - 1), 1)}`, why: 'nog niet' }, { eq: `${T_} = ${t}: ${N_} ≈ ${dec(b * g ** t, 1)}`, why: 'voor het eerst voorbij de grens' }],
+      diag: x => x.eq(t - 1) ? `Op ${T_} = ${t - 1} is de grens nog niet gepasseerd.` : null });
+  } },
+
+/* ---------- 3.3 Groeifactor per periode ---------- */
+{ id: 'gper', line: 3, name: 'Andere tijdseenheden', sub: 'Per jaar, per maand, per 10 jaar',
+  goals: ['De groeifactor voor een langere periode: g<sup>n</sup>', 'De groeifactor voor een kortere periode: g<sup>1/n</sup>', 'Omrekenen naar procenten'],
+  why: 'Op het examen staat de groei vaak per jaar gegeven, maar wordt gevraagd naar per maand of per eeuw. Met deze ene regel reken je elke tijdseenheid om.',
+  pre: 'Station 3.2 Exponentiële formules en 0.4 Machten (negatieve en gebroken exponenten).',
+  words: [['g<sub>jaar</sub>', 'groeifactor per jaar'], ['g<sub>maand</sub>', 'groeifactor per maand'], ['g<sup>1/12</sup>', 'de twaalfdemachtswortel van g']],
+  intro: [
+    { t: 'Langer: macht', h: `<p>Per jaar g, dan per 10 jaar g<sup>10</sup>:</p><div class="m">g<sub>jaar</sub> = 1,05 → g<sub>10 jaar</sub> = 1,05<sup>10</sup> ≈ 1,629</div>` },
+    { t: 'Korter: gebroken macht', h: `<p>Een jaar heeft 12 maanden, dus g<sub>maand</sub><sup>12</sup> = g<sub>jaar</sub>:</p><div class="m">g<sub>maand</sub> = 1,05<sup>1/12</sup> ≈ 1,0041</div><p>Op de rekenmachine: 1,05 ^ (1 ÷ 12).</p>` },
+  ],
+  mistakes: [['g per 10 jaar = 10 × 1,05', 'g per 10 jaar = 1,05<sup>10</sup>', 'Groeifactoren vermenigvuldig je.'], ['g per maand = 1,05 : 12', 'g per maand = 1,05<sup>1/12</sup>', 'Delen door 12 geeft een afname, geen groei.']],
+  examples: [
+    { q: 'g = 1,2 per uur. Per 3 uur?', steps: [{ eq: '1,2<sup>3</sup> = 1,728' }, { eq: '+72,8% per 3 uur' }] },
+    { q: 'g = 2 per 5 jaar. Per jaar?', steps: [{ eq: '2<sup>1/5</sup> ≈ 1,149' }, { eq: '≈ +14,9% per jaar' }] },
+  ],
+  summary: `<ul><li>n keer zo lang: g<sup>n</sup></li><li>n keer zo kort: g<sup>1/n</sup></li></ul>`,
+  levels: { 2: { t: 'Nieuw: kortere periodes', h: `<p>Van jaar naar maand: g<sup>1/12</sup>. Van week naar dag: g<sup>1/7</sup>.</p>` }, 3: { t: 'Nieuw: omrekenen naar procenten', h: `<p>Reken eerst de nieuwe groeifactor uit, en maak er dan procenten van: g = 1,0041 betekent +0,41%.</p>` } },
+  explain: 'Leg aan een leerling uit waarom de groeifactor per maand g^(1/12) is en niet g/12.',
+  gen(l) {
+    const units = [['jaar', 'maand', 12], ['week', 'dag', 7], ['dag', 'uur', 24], ['10 jaar', 'jaar', 10], ['eeuw', 'jaar', 100]];
+    if (l === 1) {
+      const g = pick([1.02, 1.05, 1.1, 1.2, 0.9, 0.8, 1.5]), n = R(2, 10), v = g ** n;
+      return Qa({ html: `g = ${dec(g, 2)} per jaar`, label: `Wat is de groeifactor per ${n} jaar?`, approx: v, dec: 3,
+        hints: [`${n} jaar is ${n} keer een jaar: vermenigvuldig ${n} keer met g.`, `g<sub>${n} jaar</sub> = ${dec(g, 2)}<sup>${n}</sup>`, 'Gebruik je rekenmachine.'],
+        sol: [{ eq: `${dec(g, 2)}<sup>${n}</sup> ≈ ${dec(v, 3)}` }], diag: x => near(x, g * n, .002) ? `Niet ${dec(g, 2)} × ${n}, maar ${dec(g, 2)}<sup>${n}</sup>.` : null });
+    }
+    const [big, small, n] = pick(units), g = pick([1.05, 1.1, 1.2, 1.5, 2, 0.9, 0.8, 0.5]), v = g ** (1 / n);
+    if (l === 2) return Qa({ html: `g = ${dec(g, 2)} per ${big}`, label: `Wat is de groeifactor per ${small}?`, approx: v, dec: 4,
+      hints: [`Een ${big} heeft ${n} keer een ${small}.`, `g<sub>${small}</sub><sup>${n}</sup> = ${dec(g, 2)}`, `g<sub>${small}</sub> = ${dec(g, 2)}<sup>1/${n}</sup>`],
+      sol: [{ eq: `${dec(g, 2)}<sup>1/${n}</sup> ≈ ${dec(v, 4)}` }], diag: x => near(x, g / n, .0002) ? `Niet delen door ${n}: neem ${dec(g, 2)}<sup>1/${n}</sup>.` : null });
+    const pc = (v - 1) * 100;
+    return Qa({ html: `g = ${dec(g, 2)} per ${big}`, label: `Met hoeveel procent verandert het per ${small}?`, approx: pc, dec: 2, tip: 'Rond af op 2 decimalen. Bij afname typ je een min.',
+      hints: [`Bereken eerst g<sub>${small}</sub> = ${dec(g, 2)}<sup>1/${n}</sup>.`, `g<sub>${small}</sub> ≈ ${dec(v, 5)}`, 'Trek 1 af en vermenigvuldig met 100.'],
+      sol: [{ eq: `g<sub>${small}</sub> ≈ ${dec(v, 5)}` }, { eq: `≈ ${dec(pc, 2)}%` }] });
+  } },
+
+/* ---------- 3.4 Logaritmen ---------- */
+{ id: 'log', line: 3, name: 'Logaritmen', sub: 'De omgekeerde van een macht',
+  goals: [`Lezen wat ${glog('g', 'x')} betekent`, 'Logaritmen uitrekenen zonder rekenmachine', 'De rekenregels voor logaritmen'],
+  why: `Met een logaritme los je vergelijkingen op waarin de onbekende in de exponent staat, zoals "wanneer is het bedrag verdubbeld?". In HAVO B is ${glog('g', 'x')} het gereedschap voor elke exponentiële vergelijking.`,
+  pre: 'Station 0.4 Machten (ook negatieve exponenten).',
+  words: [[glog('g', 'x'), `de exponent waarmee je g moet verheffen om ${X} te krijgen`], ['grondtal', 'g: het getal onderaan de macht'], ['log', `zonder grondtal betekent ${glog(10, 'x')}`]],
+  intro: [
+    { t: 'Wat is een logaritme?', h: `<p>Een logaritme vraagt: <b>tot welke macht?</b></p><div class="m">${glog(2, 8)} = 3, want 2<sup>3</sup> = 8</div><div class="m">${glog(10, 1000)} = 3, want 10<sup>3</sup> = 1000</div><div class="m">${glog(3, fr(1, 9))} = ${M}2, want 3<sup>${M}2</sup> = ${fr(1, 9)}</div>` },
+    { t: 'Rekenregels', h: `<ul><li>${glog('g', 'a')} + ${glog('g', 'b')} = ${glog('g', 'ab')}</li><li>${glog('g', 'a')} ${M} ${glog('g', 'b')} = ${glog('g', fr('a', 'b'))}</li><li>${glog('g', 'g')} = 1 en ${glog('g', 1)} = 0</li></ul>` },
+  ],
+  mistakes: [[`${glog(2, 8)} = 4`, `${glog(2, 8)} = 3`, 'Niet 8 : 2, maar: 2 tot de macht wat is 8?'], [`${glog(5, 1)} = 1`, `${glog(5, 1)} = 0`, 'Elk getal tot de macht 0 is 1.']],
+  examples: [
+    { q: `${glog(2, 32)}`, steps: [{ eq: '2 tot de macht wat is 32?' }, { eq: '2<sup>5</sup> = 32, dus 5' }] },
+    { q: `${glog(2, 4)} + ${glog(2, 8)}`, steps: [{ eq: `= ${glog(2, '(4 · 8)')} = ${glog(2, 32)}`, why: 'optellen wordt vermenigvuldigen' }, { eq: '= 5' }] },
+  ],
+  summary: `<ul><li>${glog('g', 'x')} = y ⇔ g<sup>y</sup> = ${X}</li><li>${glog('g', 'a')} + ${glog('g', 'b')} = ${glog('g', 'ab')}</li><li>${glog('g', 'a')} − ${glog('g', 'b')} = ${glog('g', 'a/b')}</li></ul>`,
+  levels: { 2: { t: 'Nieuw: breuken en wortels', h: `<p>Nu kan de uitkomst negatief of een breuk zijn: ${glog(2, fr(1, 8))} = ${M}3 en ${glog(9, 3)} = ${fr(1, 2)}, want √9 = 3.</p>` }, 3: { t: 'Nieuw: rekenregels', h: `<p>Combineer eerst de logaritmen met de rekenregels, reken daarna uit.</p>` } },
+  explain: 'Leg aan een leerling uit wat ²log 8 betekent.',
+  gen(l) {
+    const g = pick([2, 2, 3, 5, 10]), maxk = g === 2 ? 6 : g === 3 ? 4 : 3;
+    if (l === 1) {
+      const k = R(0, maxk), x = g ** k;
+      return Q({ html: glog(g, x), ans: new F(k),
+        hints: [`${g} tot de macht wat is ${x}?`, `Probeer: ${g}<sup>1</sup> = ${g}, ${g}<sup>2</sup> = ${g * g}, …`, `${g}<sup>${k}</sup> = ${x}`], sol: [{ eq: `${g}<sup>${k}</sup> = ${x}, dus ${glog(g, x)} = ${k}` }],
+        diag: y => x !== 1 && y.eq(new F(x, g)) && x / g !== k ? `Een logaritme is geen deling: ${g} tot de macht wat is ${x}?` : (x === 1 && y.eq(1) ? `${g}<sup>0</sup> = 1, dus ${glog(g, 1)} = 0.` : null) });
+    }
+    if (l === 2) {
+      if (Math.random() < .5) { const k = R(1, maxk), x = g ** k;
+        return Q({ html: glog(g, fr(1, x)), ans: new F(-k), hints: [`${fr(1, x)} = ${g}<sup>?</sup>`, `Een negatieve exponent geeft 1 gedeeld door.`, `${g}<sup>${M}${k}</sup> = ${fr(1, x)}`], sol: [{ eq: `${g}<sup>${M}${k}</sup> = ${fr(1, x)}, dus ${M}${k}` }], diag: y => y.eq(k) ? `Bijna: ${g}<sup>${k}</sup> = ${x}, maar je zoekt 1/${x}. Dat geeft een min.` : null }); }
+      const r = pick([2, 3]), base = pick(r === 2 ? [4, 9, 16, 25] : [8, 27]), root = Math.round(base ** (1 / r));
+      return Q({ html: glog(base, root), ans: new F(1, r), tip: 'Typ een breuk met /, bijvoorbeeld 1/2', hints: [`${base} tot de macht wat is ${root}?`, `${r === 2 ? '√' : '∛'}${base} = ${root}`, `Een ${r === 2 ? 'wortel' : 'derdemachtswortel'} is een macht ${fr(1, r)}.`], sol: [{ eq: `${base}<sup>1/${r}</sup> = ${root}, dus ${fr(1, r)}` }], diag: () => null });
+    }
+    const k1 = R(0, maxk), k2 = R(0, maxk), add = Math.random() < .5 || k1 < k2, a = g ** k1, b = g ** k2;
+    const res = add ? k1 + k2 : k1 - k2;
+    return Q({ html: `${glog(g, a)} ${add ? '+' : M} ${glog(g, b)}`, ans: new F(res),
+      hints: [add ? 'Optellen van logaritmen = vermenigvuldigen binnen de log.' : 'Aftrekken van logaritmen = delen binnen de log.', `${glog(g, a)} = ${k1} en ${glog(g, b)} = ${k2}`, `${k1} ${add ? '+' : M} ${k2}`],
+      sol: [{ eq: `= ${k1} ${add ? '+' : M} ${k2} = ${res}` }, { eq: `Of: ${glog(g, add ? a * b : `${fr(a, b)}`)} = ${res}`, why: 'rekenregel' }], diag: () => null });
+  } },
+
+/* ---------- 3.5 Exponentiële vergelijkingen ---------- */
+{ id: 'expv', line: 3, name: 'Exponentiële vergelijkingen', sub: 'x in de exponent',
+  goals: ['Vergelijkingen als 2<sup>' + X + '</sup> = 32 oplossen', 'Eerst delen, dan oplossen', `Oplossen met de logaritme: ${X} = ${glog('g', 'c')}`],
+  why: 'Wanneer is de investering verdubbeld? Wanneer is het medicijn onder de 10 mg? Bij zulke vragen staat de onbekende in de exponent. Dit is de vaardigheid waar deze hele lijn naartoe werkt.',
+  pre: 'Station 3.4 Logaritmen en 3.2 Exponentiële formules.',
+  words: [['exponentiële vergelijking', 'een vergelijking met de onbekende in de exponent'], ['grondtallen gelijk maken', '8 = 2³, 27 = 3³, …']],
+  intro: [
+    { t: 'Zelfde grondtal', h: `<div class="m">2<sup>${X}</sup> = 32 = 2<sup>5</sup> → ${X} = 5</div><div class="m">3<sup>${X} + 1</sup> = 81 = 3<sup>4</sup> → ${X} + 1 = 4 → ${X} = 3</div>` },
+    { t: 'Met de logaritme', h: `<p>Gaat het niet mooi uit? Gebruik dan de logaritme:</p><div class="m">2<sup>${X}</sup> = 10 → ${X} = ${glog(2, 10)} ≈ 3,32</div><p>En staat er een getal voor? Deel dat eerst weg:</p><div class="m">5 · 2<sup>${X}</sup> = 40 → 2<sup>${X}</sup> = 8 → ${X} = 3</div>` },
+  ],
+  mistakes: [[`5 · 2<sup>${X}</sup> = 40 → 10<sup>${X}</sup> = 40`, `5 · 2<sup>${X}</sup> = 40 → 2<sup>${X}</sup> = 8`, 'Eerst delen door 5. Je mag 5 en 2 niet samennemen.'], [`2<sup>${X}</sup> = 16 → ${X} = 8`, `2<sup>${X}</sup> = 16 → ${X} = 4`, `2<sup>${X}</sup> is niet 2${X}.`]],
+  examples: [
+    { q: `3 · 2<sup>${X}</sup> = 96`, steps: [{ eq: `2<sup>${X}</sup> = 32`, why: 'beide kanten : 3' }, { eq: `${X} = 5`, why: '2⁵ = 32' }] },
+    { q: `1,05<sup>${X}</sup> = 2`, steps: [{ eq: `${X} = ${glog('1,05', 2)}` }, { eq: `${X} ≈ 14,2`, why: 'rekenmachine: log(2) ÷ log(1,05)' }] },
+  ],
+  summary: `<ol><li>Getal voor de macht wegdelen</li><li>Grondtallen gelijk? Exponenten gelijkstellen</li><li>Anders: ${X} = ${glog('g', 'c')} (= log c ÷ log g)</li></ol>`,
+  levels: { 2: { t: 'Nieuw: eerst delen of verschuiven', h: `<p>Staat er een getal voor de macht, deel dat eerst weg. Staat er ${X} + 1 in de exponent, los dan eerst de exponent op en trek daarna af.</p>` }, 3: { t: 'Nieuw: met de logaritme', h: `<p>Nu komt er geen mooi getal uit. Gebruik ${X} = ${glog('g', 'c')}, op je rekenmachine: log(c) ÷ log(g).</p>` } },
+  explain: 'Leg aan een leerling uit hoe je 3 · 2^x = 48 oplost.',
+  gen(l) {
+    const g = pick([2, 2, 3, 5]), maxk = g === 2 ? 7 : g === 3 ? 5 : 4;
+    if (l === 1) { const k = R(1, maxk);
+      return Q({ html: `${g}<sup>${X}</sup> = ${g ** k}`, label: `Los op: wat is ${X}?`, ans: new F(k), hints: [`Schrijf ${g ** k} als een macht van ${g}.`, `${g}<sup>?</sup> = ${g ** k}`, `${g}<sup>${k}</sup> = ${g ** k}`], sol: [{ eq: `${g ** k} = ${g}<sup>${k}</sup>` }, { eq: `${X} = ${k}` }],
+        diag: x => x.eq(new F(g ** k, g)) && g ** (k - 1) !== k ? `${g}<sup>${X}</sup> is niet ${g}${X}. Zoek de exponent.` : null }); }
+    if (l === 2) {
+      if (Math.random() < .5) { const b = R(2, 9), k = R(1, maxk - 1);
+        return Q({ html: `${b} · ${g}<sup>${X}</sup> = ${b * g ** k}`, label: `Los op: wat is ${X}?`, ans: new F(k), hints: [`Deel eerst beide kanten door ${b}.`, `${g}<sup>${X}</sup> = ${g ** k}`, `${g}<sup>${k}</sup> = ${g ** k}`], sol: [{ eq: `${g}<sup>${X}</sup> = ${g ** k}`, why: `beide kanten : ${b}` }, { eq: `${X} = ${k}` }], diag: () => null }); }
+      const s = RN(-3, 3), k = R(1, maxk);
+      return Q({ html: `${g}<sup>${lin(1, s)}</sup> = ${g ** k}`, label: `Los op: wat is ${X}?`, ans: new F(k - s), hints: [`Schrijf ${g ** k} als ${g}<sup>${k}</sup>.`, `Dan is ${lin(1, s)} = ${k}.`, `${X} = ${k} ${s > 0 ? M : '+'} ${Math.abs(s)}`], sol: [{ eq: `${lin(1, s)} = ${k}` }, { eq: `${X} = ${fmt(k - s)}` }], diag: x => x.eq(k) ? `Dat is de hele exponent ${lin(1, s)}. Los nog op voor ${X}.` : null });
+    }
+    const c = pick([3, 5, 6, 7, 10, 12, 20, 50, 100]), gg = pick([2, 3, 1.5, 1.08, 1.2, 0.8]);
+    const v = Math.log(c) / Math.log(gg), cc = gg < 1 ? pick([0.5, 0.3, 0.2, 0.1]) : c, vv = Math.log(cc) / Math.log(gg);
+    return Qa({ html: `${dec(gg, 2).replace(/,00$/, '')}<sup>${X}</sup> = ${dec(cc, 1).replace(/,0$/, '')}`, label: `Los op: wat is ${X}?`, approx: vv, dec: 2,
+      hints: ['Er komt geen mooi getal uit: gebruik de logaritme.', `${X} = <sup>${dec(gg, 2).replace(/,00$/, '')}</sup>log ${dec(cc, 1).replace(/,0$/, '')}`, `Op de rekenmachine: log(${dec(cc, 1).replace(/,0$/, '')}) ÷ log(${dec(gg, 2).replace(/,00$/, '')})`],
+      sol: [{ eq: `${X} = <sup>${dec(gg, 2).replace(/,00$/, '')}</sup>log ${dec(cc, 1).replace(/,0$/, '')} ≈ ${dec(vv, 2)}` }] });
+  } },
+
+{ id: 'baas3', line: 3, boss: true, name: 'Groeihaven', sub: 'eindbaas lijn 3' },
+);
+
+/* ================= LIJN 4 · GONIOMETRIE ================= */
+const UNITCIRCLE = `<svg viewBox="0 0 220 200" style="width:100%;max-width:260px;display:block;margin:8px auto"><line x1="10" y1="100" x2="210" y2="100" stroke="#A39D93"/><line x1="110" y1="10" x2="110" y2="190" stroke="#A39D93"/><circle cx="110" cy="100" r="80" fill="none" stroke="#161514" stroke-width="2"/><line x1="110" y1="100" x2="179" y2="60" stroke="#D6006F" stroke-width="3"/><circle cx="179" cy="60" r="4" fill="#D6006F"/><line x1="179" y1="60" x2="179" y2="100" stroke="#D6006F" stroke-dasharray="4 3"/><text x="186" y="56" font-size="12">(cos α, sin α)</text><path d="M135 100 A25 25 0 0 0 132 88" fill="none" stroke="#161514"/><text x="140" y="94" font-size="12">α</text></svg>`;
+const SINV = { 0: [0, 1], 30: [1, 2], 90: [1, 1], 150: [1, 2], 180: [0, 1], 210: [-1, 2], 270: [-1, 1], 330: [-1, 2], 360: [0, 1] };
+const COSV = { 0: [1, 1], 60: [1, 2], 90: [0, 1], 120: [-1, 2], 180: [-1, 1], 240: [-1, 2], 270: [0, 1], 300: [1, 2], 360: [1, 1] };
+STATIONS.push(
+/* ---------- 4.1 SOS CAS TOA ---------- */
+{ id: 'sct', line: 4, name: 'SOS CAS TOA', sub: 'Zijden in rechthoekige driehoeken',
+  goals: ['Overstaande, aanliggende en schuine zijde aanwijzen', 'Kiezen tussen sinus, cosinus en tangens', 'Een onbekende zijde berekenen'],
+  why: 'Goniometrie begint in de rechthoekige driehoek. Met sinus, cosinus en tangens bereken je hoogtes, afstanden en hellingen. Straks worden sinus en cosinus zelf functies (station 4.5) met golvende grafieken.',
+  pre: 'Station 0.6 Vergelijkingen. Een rekenmachine in de stand DEG (graden).',
+  words: [['schuine zijde', 'de langste zijde, tegenover de rechte hoek'], ['overstaande zijde', 'de zijde tegenover de hoek'], ['aanliggende zijde', 'de zijde die aan de hoek vastzit (niet de schuine)'], ['SOS CAS TOA', 'sin = O/S, cos = A/S, tan = O/A']],
+  intro: [
+    { t: 'De drie verhoudingen', h: `${tri({ AB: 'S', BC: 'O', AC: 'A', A: 'α' })}<div class="m">sin α = ${fr('O', 'S')} &nbsp; cos α = ${fr('A', 'S')} &nbsp; tan α = ${fr('O', 'A')}</div><p>Ezelsbruggetje: <b>SOS CAS TOA</b>.</p>` },
+    { t: 'Een zijde berekenen', h: `<ol><li>Kijk welke zijde je hebt en welke je zoekt (O, A of S).</li><li>Kies de verhouding met precies die twee.</li><li>Los op.</li></ol><div class="m">α = 35°, S = 12, zoek O<br>sin 35° = ${fr('O', 12)} → O = 12 · sin 35° ≈ 6,9</div>` },
+  ],
+  mistakes: [['Rekenmachine in RAD', 'Rekenmachine in DEG', 'sin 30 in RAD geeft −0,99. In DEG 0,5.'], [`tan α = ${fr('A', 'O')}`, `tan α = ${fr('O', 'A')}`, 'TOA: overstaand gedeeld door aanliggend.']],
+  examples: [
+    { q: 'α = 40°, A = 10, zoek O', steps: [{ eq: 'O en A: tangens', why: 'TOA' }, { eq: `tan 40° = ${fr('O', 10)}` }, { eq: 'O = 10 · tan 40° ≈ 8,4' }] },
+    { q: 'α = 25°, O = 6, zoek S', steps: [{ eq: 'O en S: sinus', why: 'SOS' }, { eq: `sin 25° = ${fr(6, 'S')}` }, { eq: `S = ${fr(6, 'sin 25°')} ≈ 14,2`, why: 'de onbekende staat onder de streep: delen' }] },
+  ],
+  summary: `<ul><li>sin = O/S, cos = A/S, tan = O/A</li><li>Onbekende boven: vermenigvuldigen</li><li>Onbekende onder: delen</li><li>Rekenmachine op DEG</li></ul>`,
+  levels: { 2: { t: 'Nieuw: tangens', h: `<p>Nu ken je niet de schuine zijde, maar de aanliggende. Dan heb je de tangens nodig: tan α = O/A.</p>` }, 3: { t: 'Nieuw: delen', h: `<p>Nu staat de onbekende onder de breukstreep. Dan deel je: S = O ÷ sin α.</p>` } },
+  explain: 'Leg aan een leerling uit hoe je kiest tussen sinus, cosinus en tangens.',
+  gen(l) {
+    const A = R(20, 70), v = R(4, 20);
+    const cases = l === 1 ? [['AB', 'BC'], ['AB', 'AC']] : l === 2 ? [['AC', 'BC'], ['AB', 'BC'], ['AB', 'AC']] : [['BC', 'AB'], ['AC', 'AB'], ['BC', 'AC']];
+    const [known, want] = pick(cases), nm = { AB: 'S', BC: 'O', AC: 'A' };
+    const k = nm[known], w = nm[want];
+    let val, how;
+    const rel = (k + w).split('').sort().join('');
+    if (rel === 'OS') { val = k === 'S' ? v * sinD(A) : v / sinD(A); how = 'sin'; }
+    else if (rel === 'AS') { val = k === 'S' ? v * cosD(A) : v / cosD(A); how = 'cos'; }
+    else { val = k === 'A' ? v * tanD(A) : v / tanD(A); how = 'tan'; }
+    const ratio = { sin: fr('O', 'S'), cos: fr('A', 'S'), tan: fr('O', 'A') }[how];
+    const lab = { A: `${A}${DEG}` }; lab[known] = String(v); lab[want] = '?';
+    const frac = how === 'sin' ? [k === 'O' ? v : want, k === 'S' ? v : want] : how === 'cos' ? [k === 'A' ? v : want, k === 'S' ? v : want] : [k === 'O' ? v : want, k === 'A' ? v : want];
+    const alt = [sinD, cosD, tanD].flatMap(f => [v * f(A), v / f(A)]).filter(x => Math.abs(x - val) > .15);
+    const rad = [Math.sin, Math.cos, Math.tan].flatMap(f => [v * f(A), v / f(A)]);
+    return Qa({ html: `${tri(lab)}<div class="f" style="font-size:16px;font-weight:400">Hoek A = ${A}${DEG}, ${known} = ${v}. Bereken ${want}.</div>`, txt: true, approx: val, dec: 1,
+      hints: [`${known} is de ${k === 'S' ? 'schuine' : k === 'O' ? 'overstaande' : 'aanliggende'} zijde, ${want} de ${w === 'S' ? 'schuine' : w === 'O' ? 'overstaande' : 'aanliggende'}.`, `${k} en ${w}: gebruik ${how} = ${ratio}.`, `${how} ${A}${DEG} = ${fr(frac[0], frac[1])}`],
+      sol: [{ eq: `${how} ${A}${DEG} = ${fr(frac[0], frac[1])}`, why: rel === 'OS' ? 'SOS' : rel === 'AS' ? 'CAS' : 'TOA' }, { eq: `${want} = ${frac[0] === want ? `${v} · ${how} ${A}${DEG}` : fr(v, `${how} ${A}${DEG}`)}`, why: frac[0] === want ? 'onbekende boven: vermenigvuldigen' : 'onbekende onder: delen' }, { eq: `${want} ≈ ${dec(val, 1)}` }],
+      diag: x => alt.some(a => near(x, a, .06)) ? 'Je gebruikt de verkeerde verhouding of je deelt waar je moet vermenigvuldigen. Welke zijde is overstaand, welke aanliggend?' : (rad.some(a => near(x, a, .06)) ? 'Staat je rekenmachine op graden (DEG)?' : null) });
+  } },
+
+/* ---------- 4.2 Hoeken berekenen ---------- */
+{ id: 'hoek', line: 4, name: 'Hoeken berekenen', sub: 'Met sin⁻¹, cos⁻¹ en tan⁻¹',
+  goals: ['Een hoek berekenen uit twee zijden', 'De inverse functies op de rekenmachine gebruiken', 'De juiste verhouding kiezen'],
+  why: 'Hoe steil is een helling? Onder welke hoek snijden twee lijnen? Met de inverse functies reken je van een verhouding terug naar een hoek. In station 6.5 gebruik je dit voor hoeken tussen lijnen.',
+  pre: 'Station 4.1 SOS CAS TOA.',
+  words: [['sin⁻¹', 'de omgekeerde van sin: geeft de hoek bij een verhouding'], ['inverse', 'de omgekeerde bewerking']],
+  intro: [
+    { t: 'Terugrekenen', h: `<p>Ken je twee zijden, dan ken je de verhouding. Met de inverse vind je de hoek:</p><div class="m">O = 5, S = 8<br>sin α = ${fr(5, 8)} → α = sin<sup>${M}1</sup>(${fr(5, 8)}) ≈ 38,7°</div><p>Op de rekenmachine: SHIFT sin.</p>` },
+  ],
+  mistakes: [['α = sin(5 ÷ 8)', 'α = sin⁻¹(5 ÷ 8)', 'Je zoekt een hoek: gebruik de inverse.']],
+  examples: [
+    { q: 'O = 7, A = 4', steps: [{ eq: `tan α = ${fr(7, 4)}`, why: 'TOA' }, { eq: `α = tan<sup>${M}1</sup>(${fr(7, 4)}) ≈ 60,3°` }] },
+  ],
+  summary: `<ul><li>Kies de verhouding (SOS CAS TOA)</li><li>α = sin⁻¹(…), cos⁻¹(…) of tan⁻¹(…)</li><li>Rekenmachine op DEG</li></ul>`,
+  levels: { 2: { t: 'Nieuw: alle drie de verhoudingen', h: '<p>Nu kan het sinus, cosinus of tangens zijn. Kijk eerst welke twee zijden je hebt.</p>' } },
+  explain: 'Leg aan een leerling uit wanneer je sin⁻¹ gebruikt.',
+  gen(l) {
+    const kinds = l === 1 ? ['OS'] : ['OS', 'AS', 'OA'];
+    const kind = pick(kinds); let a, b, ang, how;
+    if (kind === 'OA') { a = R(2, 15); b = R(2, 15); ang = Math.atan(a / b) * 180 / Math.PI; how = 'tan'; }
+    else { b = R(5, 20); a = R(2, b - 1); ang = (kind === 'OS' ? Math.asin(a / b) : Math.acos(a / b)) * 180 / Math.PI; how = kind === 'OS' ? 'sin' : 'cos'; }
+    const lab = { A: 'α' }; if (kind === 'OS') { lab.BC = String(a); lab.AB = String(b); } else if (kind === 'AS') { lab.AC = String(a); lab.AB = String(b); } else { lab.BC = String(a); lab.AC = String(b); }
+    const others = [Math.asin(Math.min(1, a / b)), Math.acos(Math.min(1, a / b)), Math.atan(a / b)].map(r => r * 180 / Math.PI);
+    return Qa({ html: tri(lab), label: 'Bereken hoek α in graden', approx: ang, dec: 1,
+      hints: ['Welke twee zijden ken je ten opzichte van α?', `Dat zijn ${kind === 'OS' ? 'O en S: sinus' : kind === 'AS' ? 'A en S: cosinus' : 'O en A: tangens'}.`, `α = ${how}<sup>${M}1</sup>(${fr(a, b)})`],
+      sol: [{ eq: `${how} α = ${fr(a, b)}` }, { eq: `α = ${how}<sup>${M}1</sup>(${fr(a, b)}) ≈ ${dec(ang, 1)}${DEG}` }],
+      diag: x => others.some(o => Math.abs(o - ang) > .2 && near(x, o, .06)) ? 'Verkeerde verhouding: kijk welke zijde overstaand en welke aanliggend is.' : null });
+  } },
+
+/* ---------- 4.3 Eenheidscirkel ---------- */
+{ id: 'eenh', line: 4, name: 'De eenheidscirkel', sub: 'sin en cos voor elke hoek',
+  goals: ['Sinus en cosinus aflezen op de eenheidscirkel', 'Het teken bepalen in elk kwadrant', 'Exacte waarden kennen voor 0°, 30°, 60°, 90°, …'],
+  why: 'Driehoeken werken alleen tot 90°. Met de eenheidscirkel krijgen sinus en cosinus een waarde voor élke hoek, ook 200° of −45°. Zonder dit begrijp je de sinusgrafiek niet.',
+  pre: 'Station 4.1 SOS CAS TOA.',
+  words: [['eenheidscirkel', 'cirkel met straal 1 rond de oorsprong'], ['kwadrant', 'een van de vier delen van het assenstelsel'], ['cos α', 'de x-coördinaat van het punt op de cirkel'], ['sin α', 'de y-coördinaat van het punt op de cirkel']],
+  intro: [
+    { t: 'Sin is hoogte, cos is breedte', h: `${UNITCIRCLE}<p>Draai vanaf de positieve x-as een hoek α tegen de klok in. Het punt op de cirkel is (cos α, sin α).</p>` },
+    { t: 'Waarden die je moet kennen', h: `<div class="m">sin 30° = ${fr(1, 2)} &nbsp; cos 60° = ${fr(1, 2)}</div><div class="m">sin 90° = 1 &nbsp; cos 90° = 0 &nbsp; cos 180° = ${M}1</div><p>Boven de x-as is sin positief, links van de y-as is cos negatief. Zo vind je: sin 210° = ${M}${fr(1, 2)}.</p>` },
+  ],
+  mistakes: [['sin 210° = ½', `sin 210° = ${M}${fr(1, 2)}`, '210° ligt onder de x-as: sin is negatief.'], ['cos 90° = 1', 'cos 90° = 0', 'Bij 90° sta je bovenaan: x = 0.']],
+  examples: [
+    { q: 'cos 120°', steps: [{ eq: '120° ligt in het tweede kwadrant (linksboven)' }, { eq: `Daar is cos negatief. Spiegelbeeld van 60°: cos 60° = ${fr(1, 2)}` }, { eq: `cos 120° = ${M}${fr(1, 2)}` }] },
+  ],
+  summary: `<ul><li>Punt op de cirkel: (cos α, sin α)</li><li>sin > 0 boven, cos > 0 rechts</li><li>sin 30° = cos 60° = ½, sin 90° = 1, cos 180° = −1</li></ul>`,
+  levels: { 2: { t: 'Nieuw: alle vier de kwadranten', h: '<p>Nu gaan de hoeken tot 360°. Bepaal eerst in welk kwadrant je zit en dus welk teken het wordt.</p>' }, 3: { t: 'Nieuw: hoeken in radialen', h: `<p>Nu staat de hoek in radialen: ${fr(1, 6)}π = 30°, ${fr(1, 2)}π = 90°, π = 180°. Reken om en gebruik dan wat je al weet.</p>` } },
+  explain: 'Leg aan een leerling uit waarom sin 210° negatief is.',
+  gen(l) {
+    const isSin = Math.random() < .5, tab = isSin ? SINV : COSV;
+    const keys = Object.keys(tab).map(Number).filter(k => l === 1 ? k <= 180 : k < 360);
+    const d = pick(keys), [n, dd] = tab[d], ans = new F(n, dd), fn = isSin ? 'sin' : 'cos';
+    const shown = l === 3 ? pf(d, 180) : `${d}${DEG}`;
+    return Q({ html: `${fn} ${shown}`, ans, tip: 'Typ een breuk met /, bijvoorbeeld −1/2',
+      hints: [l === 3 ? `Reken eerst om naar graden: ${shown} = ${d}${DEG}.` : `Teken de hoek ${d}${DEG} op de eenheidscirkel.`, `${fn} is de ${isSin ? 'y' : 'x'}-coördinaat van het punt. ${d < 90 || d > 270 ? 'Rechts' : d > 90 && d < 270 ? 'Links' : 'Op de as'}${d > 0 && d < 180 ? ' boven' : d > 180 && d < 360 ? ' onder' : ''}.`, `Denk aan ${isSin ? 'sin 30° = ½ en sin 90° = 1' : 'cos 60° = ½ en cos 0° = 1'}.`],
+      sol: [{ eq: `${fn} ${d}${DEG} = ${frF(ans)}` }],
+      diag: x => n !== 0 && x.eq(new F(-n, dd)) ? 'Let op het teken: in welk kwadrant ligt de hoek?' : null });
+  } },
+
+/* ---------- 4.4 Radialen ---------- */
+{ id: 'rad', line: 4, name: 'Radialen', sub: 'Hoeken meten met π',
+  goals: ['Weten dat 180° = π radialen', 'Graden omrekenen naar radialen', 'Radialen omrekenen naar graden'],
+  why: 'In HAVO B staan sinusformules altijd in radialen. Je rekenmachine moet dan op RAD. Wie radialen niet kan lezen, kan de periode van een sinus niet berekenen.',
+  pre: 'Station 0.3 Breuken.',
+  words: [['radiaal', 'een hoekmaat: een halve cirkel is π radialen'], ['π', 'ongeveer 3,14']],
+  intro: [
+    { t: '180° = π', h: `<div class="m">180° = π &nbsp; 90° = ${fr(1, 2)}π &nbsp; 360° = 2π</div><p>Van graden naar radialen: deel door 180 en zet er π achter.</p><div class="m">60° = ${fr(60, 180)}π = ${fr(1, 3)}π</div><p>Andersom: vervang π door 180°. ${fr(3, 4)}π = ${fr(3, 4)} · 180° = 135°.</p>` },
+  ],
+  mistakes: [['60° = 3π', `60° = ${fr(1, 3)}π`, '60 gedeeld door 180, niet 180 gedeeld door 60.']],
+  examples: [
+    { q: '45° in radialen', steps: [{ eq: `${fr(45, 180)} = ${fr(1, 4)}` }, { eq: `45° = ${fr(1, 4)}π` }] },
+    { q: `${fr(5, 6)}π in graden`, steps: [{ eq: `${fr(5, 6)} · 180° = 150°` }] },
+  ],
+  summary: `<ul><li>180° = π</li><li>graden → radialen: ÷ 180, × π</li><li>radialen → graden: π vervangen door 180°</li></ul>`,
+  levels: { 2: { t: 'Nieuw: van radialen naar graden', h: '<p>Vervang π door 180° en reken uit.</p>' } },
+  explain: 'Leg aan een leerling uit waarom 180 graden gelijk is aan π radialen.',
+  gen(l) {
+    const d = pick([30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330, 360, 720]);
+    const f = new F(d, 180);
+    if (l === 1 || (l === 3 && Math.random() < .5)) return Q({ html: `${d}${DEG} = ${QB} · π`, label: 'Reken om naar radialen', ans: f, tip: 'Typ een breuk met /, bijvoorbeeld 2/3',
+      hints: ['180° = π.', `Deel ${d} door 180.`, `${fr(d, 180)} vereenvoudigen`], sol: [{ eq: `${fr(d, 180)} = ${frF(f)}` }, { eq: `${d}${DEG} = ${pf(d, 180)}` }],
+      diag: x => x.eq(new F(180, d)) && d !== 180 ? `Andersom: ${d} gedeeld door 180.` : null });
+    return Q({ html: `${pf(d, 180)}`, label: 'Hoeveel graden is dit?', ans: new F(d),
+      hints: ['Vervang π door 180°.', `${frF(f)} · 180°`, `= ${d}°`], sol: [{ eq: `${frF(f)} · 180° = ${d}${DEG}` }], diag: () => null });
+  } },
+
+/* ---------- 4.5 Sinusoïden ---------- */
+{ id: 'sinus', line: 4, name: 'Sinusoïden', sub: 'y = a + b sin(c(x − d))',
+  goals: ['Evenwichtsstand, amplitude en periode aflezen', 'Maximum en minimum berekenen', 'De periode berekenen met 2π / c'],
+  why: 'Getijden, dag en nacht, geluid, een reuzenrad: alles wat zich herhaalt beschrijf je met een sinus. Op het HAVO B-examen is er bijna altijd een opgave over een periodiek verschijnsel.',
+  pre: 'Station 4.3 Eenheidscirkel en 4.4 Radialen.',
+  words: [['evenwichtsstand', 'a: de middenlijn van de golf'], ['amplitude', 'b: hoe ver de golf boven en onder het midden komt'], ['periode', '2π/c: de lengte van één golf'], ['beginpunt', 'd: waar de sinus stijgend door de evenwichtsstand gaat']],
+  intro: [
+    { t: 'De vier getallen', h: `<div class="m">${V('y')} = a + b sin(c(${X} ${M} d))</div><svg viewBox="0 0 300 110" style="width:100%"><line x1="10" y1="55" x2="290" y2="55" stroke="#A39D93" stroke-dasharray="4 3"/><path d="M30 55 C55 5, 85 5, 110 55 S165 105, 190 55 S245 5, 270 55" fill="none" stroke="#D6006F" stroke-width="3"/><text x="292" y="50" font-size="11" text-anchor="end">a</text><line x1="70" y1="17" x2="70" y2="55" stroke="#161514"/><text x="74" y="40" font-size="11">b</text><line x1="30" y1="100" x2="190" y2="100" stroke="#161514"/><text x="110" y="96" font-size="11" text-anchor="middle">periode</text></svg>` },
+    { t: 'Rekenen', h: `<ul><li>Maximum = a + b</li><li>Minimum = a − b</li><li>Periode = ${fr('2π', 'c')}</li></ul><div class="m">${V('y')} = 5 + 2 sin(3${X}): max 7, min 3, periode ${fr('2π', 3)}</div>` },
+  ],
+  mistakes: [['periode = c', `periode = ${fr('2π', 'c')}`, 'Hoe groter c, hoe kórter de golf.']],
+  examples: [
+    { q: `${V('y')} = 10 + 4 sin(${fr(1, 2)}(${X} ${M} 1))`, steps: [{ eq: 'evenwichtsstand 10, amplitude 4' }, { eq: 'max 14, min 6' }, { eq: `periode = ${fr('2π', fr(1, 2))} = 4π` }] },
+  ],
+  summary: `<ul><li>a evenwichtsstand, b amplitude</li><li>max a + b, min a − b</li><li>periode 2π / c</li><li>d: horizontale verschuiving</li></ul>`,
+  levels: { 2: { t: 'Nieuw: maximum en minimum', h: '<p>Maximum = evenwichtsstand + amplitude, minimum = evenwichtsstand − amplitude.</p>' }, 3: { t: 'Nieuw: de periode', h: `<p>Periode = 2π gedeeld door c. Geef je antwoord als getal × π, bijvoorbeeld ${fr(2, 3)}π.</p>` } },
+  explain: 'Leg aan een leerling uit wat de amplitude en de periode van een sinus zijn.',
+  gen(l) {
+    const a = R(-5, 20), b = R(1, 9), c = pick([new F(1), new F(2), new F(3), new F(4), new F(1, 2), new F(1, 3), new F(2, 3)]), d = R(-3, 4);
+    const cs = c.d === 1 ? (c.n === 1 ? '' : String(c.n)) : fr(c.n, c.d);
+    const inner = d === 0 ? (c.d === 1 && c.n === 1 ? X : `${cs}${X}`) : `${cs}(${lin(1, -d)})`;
+    const html = `${V('y')} = ${a === 0 ? '' : fmt(a) + ' + '}${b === 1 ? '' : b} sin(${inner})`;
+    if (l === 1) { const askA = Math.random() < .5;
+      return Q({ html, label: askA ? 'Wat is de evenwichtsstand?' : 'Wat is de amplitude?', ans: new F(askA ? a : b), hints: [`Vergelijk met ${V('y')} = a + b sin(c(${X} ${M} d)).`, 'a is het losse getal, b staat voor sin.', askA ? `a = ${fmt(a)}` : `b = ${b}`], sol: [{ eq: `${askA ? 'evenwichtsstand' : 'amplitude'} = ${askA ? fmt(a) : b}` }], diag: x => askA && x.eq(b) ? 'Dat is de amplitude.' : (!askA && x.eq(a) ? 'Dat is de evenwichtsstand.' : null) }); }
+    if (l === 2) { const mx = Math.random() < .5, ans = mx ? a + b : a - b;
+      return Q({ html, label: `Wat is het ${mx ? 'maximum' : 'minimum'}?`, ans: new F(ans), hints: [`Evenwichtsstand ${fmt(a)}, amplitude ${b}.`, mx ? 'Maximum = evenwichtsstand + amplitude.' : 'Minimum = evenwichtsstand − amplitude.', `${fmt(a)} ${mx ? '+' : M} ${b}`], sol: [{ eq: `${fmt(a)} ${mx ? '+' : M} ${b} = ${fmt(ans)}` }], diag: x => x.eq(mx ? a - b : a + b) ? `Dat is het ${mx ? 'minimum' : 'maximum'}.` : null }); }
+    const per = new F(2).div(c);
+    return Q({ html: `${html}<div class="f">periode = ${QB} · π</div>`, label: 'Bereken de periode', ans: per, tip: 'Typ een getal of breuk, bijvoorbeeld 2/3',
+      hints: ['Periode = 2π gedeeld door c.', `c = ${frF(c)}`, `${fr('2π', frF(c))} = ${frF(per)}π`], sol: [{ eq: `periode = ${fr('2π', frF(c))} = ${pf(per.n, per.d)}` }],
+      diag: x => x.eq(c) && !c.eq(per) ? 'Dat is c. De periode is 2π / c.' : (x.eq(new F(c.n, 2 * c.d)) ? 'Andersom: 2 gedeeld door c.' : null) });
+  } },
+
+{ id: 'baas4', line: 4, boss: true, name: 'Sinuskade', sub: 'eindbaas lijn 4' },
+);
+
+/* ================= LIJN 5 · VERANDERINGEN ================= */
+const FD = `${V('f')}'(${X})`;
+const polyx = cs => poly(cs.map((c, i) => [c, i === 0 ? '' : i === 1 ? X : `${X}<sup>${i}</sup>`]).reverse()); // cs[i] = coef van x^i
+const evalp = (cs, x) => cs.reduce((s, c, i) => s + c * x ** i, 0);
+const derp = cs => cs.slice(1).map((c, i) => c * (i + 1));
+STATIONS.push(
+/* ---------- 5.1 Differentiequotiënt ---------- */
+{ id: 'diffq', line: 5, name: 'Differentiequotiënt', sub: 'Gemiddelde verandering',
+  goals: ['Δy en Δx berekenen op een interval', 'Het differentiequotiënt Δy/Δx berekenen', 'Begrijpen dat dit de gemiddelde helling is'],
+  why: 'Hoe snel stijgt de temperatuur gemiddeld tussen 8 en 12 uur? Dat is een differentiequotiënt. Het is de opstap naar de afgeleide, de belangrijkste techniek van HAVO B.',
+  pre: 'Station 2.1 Functies en 2.2 Lineaire functies.',
+  words: [['interval [a, b]', `alle ${X} van a tot en met b`], ['differentiequotiënt', `Δy/Δx = ${fr(`${V('f')}(b) ${M} ${V('f')}(a)`, `b ${M} a`)}`], ['gemiddelde verandering', 'hoeveel y gemiddeld per stap in x verandert']],
+  intro: [
+    { t: 'Gemiddelde helling', h: `<div class="m">${fr('Δy', 'Δx')} = ${fr(`${V('f')}(b) ${M} ${V('f')}(a)`, `b ${M} a`)}</div><p>Het is de rc van de lijn door de twee punten van de grafiek.</p><div class="m">${FX} = ${X2}, interval [1, 4]<br>${fr(`16 ${M} 1`, `4 ${M} 1`)} = ${fr(15, 3)} = 5</div>` },
+  ],
+  mistakes: [[`${fr('Δx', 'Δy')}`, `${fr('Δy', 'Δx')}`, 'Verandering van y gedeeld door verandering van x.']],
+  examples: [
+    { q: `${FX} = ${X2} ${M} 2${X} op [${M}1, 3]`, steps: [{ eq: `${V('f')}(3) = 3, ${V('f')}(${M}1) = 3` }, { eq: `${fr(`3 ${M} 3`, `3 ${M} ${M}1`)} = ${fr(0, 4)} = 0`, why: 'gemiddeld geen verandering' }] },
+  ],
+  summary: `<ul><li>Δy/Δx = (f(b) − f(a)) / (b − a)</li><li>= gemiddelde helling op [a, b]</li></ul>`,
+  levels: { 2: { t: 'Nieuw: met een formule', h: '<p>Nu krijg je geen tabel maar een formule. Bereken eerst f(a) en f(b).</p>' }, 3: { t: 'Nieuw: kwadratische functies met negatieve getallen', h: '<p>Let extra op haakjes bij negatieve getallen.</p>' } },
+  explain: 'Leg aan een leerling uit wat het differentiequotiënt betekent.',
+  gen(l) {
+    let a, b; do { a = R(-5, 6); b = R(-5, 8); } while (a >= b);
+    if (l === 1) { const ya = R(-20, 40), yb = R(-20, 40), ans = new F(yb - ya, b - a);
+      return Q({ html: `<table class="tbl"><tr><td>${X}</td><td>${fmt(a)}</td><td>${fmt(b)}</td></tr><tr><td>${V('y')}</td><td>${fmt(ya)}</td><td>${fmt(yb)}</td></tr></table>`, label: `Bereken Δy/Δx op [${fmt(a)}, ${fmt(b)}]`, ans, tip: 'Breuk mag, bijvoorbeeld 7/3',
+        hints: ['Δy / Δx.', `Δy = ${fmt(yb)} ${M} ${p(ya)} = ${fmt(yb - ya)}`, `Δx = ${fmt(b)} ${M} ${p(a)} = ${b - a}`], sol: [{ eq: `${fr(fmt(yb - ya), b - a)} = ${frF(ans)}` }],
+        diag: x => yb !== ya && x.eq(new F(b - a, yb - ya)) && !ans.eq(new F(b - a, yb - ya)) ? 'Andersom: Δy gedeeld door Δx.' : null }); }
+    const cs = l === 2 ? [RN(-9, 9), RN(-5, 5), pick([1, 2, -1])] : [RN(-9, 9), RN(-6, 6), pick([1, -1, 2]), pick([0, 0, 1])];
+    const fa = evalp(cs, a), fb = evalp(cs, b), ans = new F(fb - fa, b - a);
+    return Q({ html: `${FX} = ${polyx(cs)}`, label: `Bereken het differentiequotiënt op [${fmt(a)}, ${fmt(b)}]`, ans, tip: 'Breuk mag, bijvoorbeeld 7/3',
+      hints: [`Bereken ${V('f')}(${fmt(a)}) en ${V('f')}(${fmt(b)}).`, `${V('f')}(${fmt(a)}) = ${fmt(fa)} en ${V('f')}(${fmt(b)}) = ${fmt(fb)}`, `${fr(`${fmt(fb)} ${M} ${p(fa)}`, `${fmt(b)} ${M} ${p(a)}`)}`],
+      sol: [{ eq: `${V('f')}(${fmt(a)}) = ${fmt(fa)}, ${V('f')}(${fmt(b)}) = ${fmt(fb)}` }, { eq: `${fr(fmt(fb - fa), b - a)} = ${frF(ans)}` }], diag: x => x.eq(fb - fa) && b - a !== 1 ? 'Vergeet niet te delen door Δx.' : null });
+  } },
+
+/* ---------- 5.2 De afgeleide ---------- */
+{ id: 'afg', line: 5, name: 'De afgeleide', sub: 'Machtsregel en somregel', tip: BOXTIP,
+  goals: [`De afgeleide ${FD} als formule voor de helling`, `Machtsregel: a${X}<sup>n</sup> → n · a${X}<sup>n${M}1</sup>`, 'Somregel: elke term apart', `${V('f')}'(p) uitrekenen`],
+  why: 'De afgeleide geeft de helling in één punt, niet gemiddeld. Daarmee vind je raaklijnen, toppen en snelheden. Dit is de kern van HAVO B: bijna elk examen heeft meerdere opgaven waarin je differentieert.',
+  pre: 'Station 5.1 Differentiequotiënt en 0.4 Machten.',
+  words: [['afgeleide', `${FD}: de helling van de grafiek bij ${X}`], ['differentiëren', 'de afgeleide bepalen'], ['machtsregel', `${X}<sup>n</sup> → n${X}<sup>n${M}1</sup>`]],
+  intro: [
+    { t: 'De regels', h: `<ul><li>${V('f')}(${X}) = a${X}<sup>n</sup> → ${FD} = n · a${X}<sup>n${M}1</sup></li><li>${V('f')}(${X}) = a${X} → ${FD} = a</li><li>${V('f')}(${X}) = getal → ${FD} = 0</li></ul><div class="m">${FX} = 4${X3} → ${FD} = 12${X2}</div>` },
+    { t: 'Term voor term', h: `<div class="m">${FX} = 2${X3} ${M} 5${X2} + 3${X} ${M} 7<br>${FD} = 6${X2} ${M} 10${X} + 3</div><p>Wil je de helling bij ${X} = 2? Vul dan 2 in de afgeleide in: ${V('f')}'(2) = 24 ${M} 20 + 3 = 7.</p>` },
+  ],
+  mistakes: [[`${X3} → 3${X3}`, `${X3} → 3${X2}`, 'De exponent gaat ook één omlaag.'], [`${V('f')}(${X}) = 7 → ${FD} = 7`, `${FD} = 0`, 'Een constante verandert niet.']],
+  examples: [
+    { q: `${FX} = ${M}${X}<sup>4</sup> + 6${X} + 1, bereken ${V('f')}'(${M}1)`, steps: [{ eq: `${FD} = ${M}4${X3} + 6` }, { eq: `${V('f')}'(${M}1) = ${M}4 · (${M}1) + 6 = 10` }] },
+  ],
+  summary: `<ul><li>a${X}<sup>n</sup> → na${X}<sup>n−1</sup></li><li>a${X} → a, getal → 0</li><li>Elke term apart</li><li>Helling in p: ${V('f')}'(p)</li></ul>`,
+  levels: { 2: { t: `Nieuw: ${V('f')}'(p) berekenen`, h: '<p>Differentieer eerst de hele functie en vul dan het getal in de afgeleide in (niet in f!).</p>' }, 3: { t: 'Nieuw: eerst haakjes wegwerken', h: `<p>De machtsregel werkt alleen op losse termen. Werk haakjes eerst weg: ${X}(${X} ${M} 3) = ${X2} ${M} 3${X}, afgeleide 2${X} ${M} 3.</p>` } },
+  explain: 'Leg aan een leerling uit waarom de afgeleide van x³ gelijk is aan 3x².',
+  gen(l) {
+    if (l === 1) { const a = RN(-9, 9), n = R(2, 6);
+      return Q({ html: `${FX} = ${a === 1 ? '' : a === -1 ? M : a}${X}<sup>${n}</sup><div class="f">${FD} = ${QB}${n - 1 === 1 ? X : `${X}<sup>${n - 1}</sup>`}</div>`, ans: new F(a * n),
+        hints: ['Machtsregel: exponent naar voren, exponent één omlaag.', `De exponent ${n} gaat keer ${fmt(a)}.`, `${n} · ${p(a)}`], sol: [{ eq: `${FD} = ${n} · ${p(a)}${X}<sup>${n - 1}</sup> = ${fmt(a * n)}${n - 1 === 1 ? X : `${X}<sup>${n - 1}</sup>`}` }],
+        diag: x => x.eq(a) && n !== 1 ? `Vergeet niet de exponent ${n} naar voren te halen.` : (x.eq(a * (n - 1)) ? `Je gebruikt de nieuwe exponent. Neem de oude: ${n}.` : null) }); }
+    let cs, html, pre = [];
+    if (l === 2) { cs = [RN(-9, 9), RN(-9, 9), RN(-5, 5), pick([0, RN(-3, 3)])]; html = `${FX} = ${polyx(cs)}`; }
+    else { const r = RN(-5, 5), k = pick([1, 2, -1]); cs = [0, -k * r, k, 0]; if (Math.random() < .5) { cs = [0, 0, -k * r, k]; html = `${FX} = ${k === 1 ? '' : k === -1 ? M : k}${X2}(${lin(1, -r)})`; } else html = `${FX} = ${k === 1 ? '' : k === -1 ? M : k}${X}(${lin(1, -r)})`; pre.push({ eq: `${FX} = ${polyx(cs)}`, why: 'eerst haakjes wegwerken' }); }
+    const d = derp(cs), x0 = RN(-4, 4), ans = evalp(d, x0);
+    return Q({ html, label: `Bereken ${V('f')}'(${fmt(x0)})`, ans: new F(ans), tip: undefined,
+      hints: [pre.length ? 'Werk eerst de haakjes weg.' : 'Differentieer elke term apart.', `${FD} = ${polyx(d)}`, `Vul ${X} = ${fmt(x0)} in ${FD} in.`],
+      sol: [...pre, { eq: `${FD} = ${polyx(d)}` }, { eq: `${V('f')}'(${fmt(x0)}) = ${fmt(ans)}` }],
+      diag: x => x.eq(evalp(cs, x0)) && evalp(cs, x0) !== ans ? `Je hebt ${X} ingevuld in ${V('f')} zelf. Vul in in de afgeleide.` : null });
+  },
+  mc() { return { lines: [`${FX} = 5${X3} ${M} 2${X} + 4`, `${FD} = 15${X3} ${M} 2`, `${V('f')}'(1) = 13`], wrong: 1, explain: `De exponent gaat één omlaag: ${FD} = 15${X2} ${M} 2.` }; } },
+
+/* ---------- 5.3 Raaklijnen ---------- */
+{ id: 'raak', line: 5, name: 'Raaklijnen', sub: 'Een lijn die de grafiek net raakt',
+  goals: [`De rc van de raaklijn: a = ${V('f')}'(p)`, 'Het raakpunt berekenen', `De vergelijking ${V('y')} = a${X} + b van de raaklijn opstellen`],
+  why: 'Een raaklijn laat de helling op één punt zien. Op het examen wordt vaak gevraagd: "Stel een vergelijking op van de raaklijn in punt A". Dat combineert differentiëren met wat je in lijn 2 leerde.',
+  pre: 'Station 5.2 De afgeleide en 2.2 Lineaire functies.',
+  words: [['raaklijn', 'een lijn die de grafiek in één punt raakt met dezelfde helling'], ['raakpunt', `(p, ${V('f')}(p))`]],
+  intro: [
+    { t: 'Stappenplan', h: `<ol><li>rc: a = ${V('f')}'(p)</li><li>raakpunt: (p, ${V('f')}(p))</li><li>vul het raakpunt in ${V('y')} = a${X} + b en los b op</li></ol><div class="m">${FX} = ${X2}, ${X} = 3<br>a = ${V('f')}'(3) = 6, raakpunt (3, 9)<br>9 = 6 · 3 + b → b = ${M}9<br>${V('y')} = 6${X} ${M} 9</div>` },
+  ],
+  mistakes: [['a = f(p)', `a = ${V('f')}'(p)`, 'De helling komt uit de afgeleide.']],
+  examples: [
+    { q: `${FX} = ${X3} ${M} 2${X}, raaklijn bij ${X} = 1`, steps: [{ eq: `${FD} = 3${X2} ${M} 2, a = ${V('f')}'(1) = 1` }, { eq: `${V('f')}(1) = ${M}1 → raakpunt (1, ${M}1)` }, { eq: `${M}1 = 1 · 1 + b → b = ${M}2` }, { eq: `${V('y')} = ${X} ${M} 2` }] },
+  ],
+  summary: `<ul><li>a = ${V('f')}'(p)</li><li>raakpunt (p, ${V('f')}(p))</li><li>b = ${V('f')}(p) − a · p</li></ul>`,
+  levels: { 2: { t: 'Nieuw: het startgetal b', h: `<p>Nu bereken je ook b. Vul het raakpunt in ${V('y')} = a${X} + b in.</p>` } },
+  explain: 'Leg aan een leerling uit hoe je de vergelijking van een raaklijn opstelt.',
+  gen(l) {
+    const cs = l === 3 ? [RN(-6, 6), RN(-5, 5), RN(-3, 3), pick([1, -1])] : [RN(-8, 8), RN(-6, 6), pick([1, -1, 2])];
+    const d = derp(cs), x0 = RN(-3, 4), a = evalp(d, x0), y0 = evalp(cs, x0), b = y0 - a * x0;
+    const s1 = { eq: `${FD} = ${polyx(d)} → a = ${V('f')}'(${fmt(x0)}) = ${fmt(a)}` };
+    if (l === 1) return Q({ html: `${FX} = ${polyx(cs)}`, label: `Wat is de rc van de raaklijn bij ${X} = ${fmt(x0)}?`, ans: new F(a),
+      hints: ['De rc van de raaklijn is de afgeleide in dat punt.', `${FD} = ${polyx(d)}`, `Vul ${fmt(x0)} in.`], sol: [s1], diag: x => x.eq(y0) && y0 !== a ? `Dat is ${V('f')}(${fmt(x0)}): de y van het raakpunt. De rc komt uit ${FD}.` : null });
+    return Q({ html: `${FX} = ${polyx(cs)}`, label: `De raaklijn bij ${X} = ${fmt(x0)} is ${V('y')} = a${X} + b. Bereken b.`, ans: new F(b),
+      hints: [`a = ${V('f')}'(${fmt(x0)}) en raakpunt (${fmt(x0)}, ${V('f')}(${fmt(x0)})).`, `a = ${fmt(a)}, raakpunt ${P2(x0, y0)}`, `${fmt(y0)} = ${fmt(a)} · ${p(x0)} + b`],
+      sol: [s1, { eq: `${V('f')}(${fmt(x0)}) = ${fmt(y0)} → raakpunt ${P2(x0, y0)}` }, { eq: `${fmt(y0)} = ${fmt(a)} · ${p(x0)} + b → b = ${fmt(b)}` }],
+      diag: x => x.eq(a) && a !== b ? 'Dat is de rc. Gevraagd is b.' : (x.eq(y0 + a * x0) && a * x0 !== 0 ? 'Let op het teken bij het oplossen van b.' : null) });
+  } },
+
+/* ---------- 5.4 Toppen en extremen ---------- */
+{ id: 'extr', line: 5, name: 'Toppen en extremen', sub: 'Waar f\'(x) = 0',
+  goals: [`In een top is de helling 0: ${FD} = 0`, 'Toppen van een parabool en een derdegraadsfunctie vinden', 'Maximum en minimum onderscheiden'],
+  why: 'Maximale winst, minimale kosten, de hoogste stand van het water: optimaliseren is de bekendste toepassing van differentiëren. Op het examen is "bereken exact het maximum" een standaardvraag.',
+  pre: 'Station 5.2 De afgeleide en 1.4 Kwadratische vergelijkingen.',
+  words: [['extreem', 'een maximum of minimum'], ['top', `een punt waar ${FD} = 0 en de grafiek omkeert`], ['maximum', 'hoogste punt in de buurt'], ['minimum', 'laagste punt in de buurt']],
+  intro: [
+    { t: 'Helling nul', h: `<p>In een top loopt de grafiek even horizontaal. Dus:</p><div class="m">${FD} = 0</div><p>Los die vergelijking op. Vul de oplossing daarna in ${V('f')} in voor de waarde van de top.</p>` },
+    { t: 'Derdegraads', h: `<div class="m">${FX} = ${X3} ${M} 3${X}<br>${FD} = 3${X2} ${M} 3 = 0 → ${X2} = 1 → ${X} = ${M}1 of ${X} = 1</div><p>Bij een positief getal voor ${X3}: eerst stijgen, dan dalen, dan stijgen. De linker top is dan het maximum, de rechter het minimum.</p>` },
+  ],
+  mistakes: [['Top: f(x) = 0', `Top: ${FD} = 0`, 'f(x) = 0 geeft de nulpunten, niet de toppen.']],
+  examples: [
+    { q: `${FX} = ${M}${X2} + 6${X} + 1`, steps: [{ eq: `${FD} = ${M}2${X} + 6 = 0 → ${X} = 3` }, { eq: `${V('f')}(3) = ${M}9 + 18 + 1 = 10`, why: 'maximum, want bergparabool' }] },
+  ],
+  summary: `<ol><li>${FD} berekenen</li><li>${FD} = 0 oplossen</li><li>Invullen in ${V('f')} voor de waarde</li><li>Max of min: kijk naar de vorm van de grafiek</li></ol>`,
+  levels: { 2: { t: 'Nieuw: de waarde van de top', h: `<p>Vul de gevonden ${X} in de oorspronkelijke functie ${V('f')} in.</p>` }, 3: { t: 'Nieuw: derdegraadsfuncties', h: `<p>${FD} is nu kwadratisch: ontbind of gebruik de abc-formule. Je krijgt twee toppen.</p>` } },
+  explain: 'Leg aan een leerling uit waarom f\'(x) = 0 is in een top.',
+  gen(l) {
+    if (l < 3) { const a = pick([1, -1, 2, -2, 3]), xt = RN(-5, 5), b = -2 * a * xt, c = RN(-9, 9), cs = [c, b, a], yt = evalp(cs, xt);
+      return Q({ html: `${FX} = ${polyx(cs)}`, label: l === 1 ? `Voor welke ${X} is ${FD} = 0?` : `Bereken de waarde van het ${a > 0 ? 'minimum' : 'maximum'}`, ans: new F(l === 1 ? xt : yt),
+        hints: [`${FD} = ${polyx(derp(cs))}`, `${polyx(derp(cs))} = 0 → ${X} = ${fmt(xt)}`, l === 1 ? 'Dat is de x van de top.' : `Vul ${X} = ${fmt(xt)} in ${V('f')} in.`],
+        sol: [{ eq: `${FD} = ${polyx(derp(cs))} = 0` }, { eq: `${X} = ${fmt(xt)}` }, ...(l === 2 ? [{ eq: `${V('f')}(${fmt(xt)}) = ${fmt(yt)}` }] : [])],
+        diag: x => l === 2 && x.eq(xt) && xt !== yt ? `Dat is de ${X} van de top. Vul hem in ${V('f')} in.` : null }); }
+    let r1, r2; do { r1 = RN(-4, 4); r2 = RN(-4, 4); } while (r1 >= r2 || (r1 + r2) % 2 !== 0);
+    const k = pick([1, -1]), cs = [RN(-6, 6), 3 * k * r1 * r2, -3 * k * (r1 + r2) / 2, k], askMax = Math.random() < .5;
+    const ans = (k > 0) === askMax ? r1 : r2;
+    return Q({ html: `${FX} = ${polyx(cs)}`, label: `Voor welke ${X} heeft ${V('f')} een ${askMax ? 'maximum' : 'minimum'}?`, ans: new F(ans),
+      hints: [`${FD} = ${polyx(derp(cs))}`, `${polyx(derp(cs))} = 0 geeft ${X} = ${fmt(r1)} of ${X} = ${fmt(r2)}.`, k > 0 ? `Het getal voor ${X3} is positief: eerst stijgen, dan dalen. De linker top is het maximum.` : `Het getal voor ${X3} is negatief: eerst dalen, dan stijgen. De linker top is het minimum.`],
+      sol: [{ eq: `${FD} = ${polyx(derp(cs))} = 0` }, { eq: `${X} = ${fmt(r1)} of ${X} = ${fmt(r2)}` }, { eq: `${askMax ? 'Maximum' : 'Minimum'} bij ${X} = ${fmt(ans)}` }],
+      diag: x => x.eq(ans === r1 ? r2 : r1) ? `Dat is de andere top: het ${askMax ? 'minimum' : 'maximum'}.` : null });
+  } },
+
+/* ---------- 5.5 De kettingregel ---------- */
+{ id: 'ketting', line: 5, name: 'De kettingregel', sub: 'Functies in functies',
+  goals: [`(a${X} + b)<sup>n</sup> differentiëren zonder uitwerken`, 'De binnenste afgeleide niet vergeten', 'Ook bij wortels'],
+  why: 'Veel formules op het examen hebben de vorm "iets tot een macht" of een wortel van een uitdrukking. Uitwerken kost dan veel tijd. Met de kettingregel ben je in één stap klaar.',
+  pre: 'Station 5.2 De afgeleide.',
+  words: [['kettingregel', 'afgeleide van buiten × afgeleide van binnen'], ['binnenfunctie', `het stuk binnen de haakjes, zoals 3${X} + 1`]],
+  intro: [
+    { t: 'Buiten keer binnen', h: `<div class="m">${FX} = (3${X} + 1)<sup>4</sup><br>${FD} = 4(3${X} + 1)<sup>3</sup> · 3 = 12(3${X} + 1)<sup>3</sup></div><p>De laatste · 3 is de afgeleide van de binnenkant. Die vergeten mensen vaak.</p>` },
+    { t: 'Wortels', h: `<p>√u = u<sup>½</sup>, dus de afgeleide is ${fr(1, '2√u')} · u'.</p><div class="m">${FX} = √(4${X} + 1) → ${FD} = ${fr(4, `2√(4${X} + 1)`)}</div>` },
+  ],
+  mistakes: [[`(2${X} + 5)<sup>3</sup> → 3(2${X} + 5)<sup>2</sup>`, `→ 3(2${X} + 5)<sup>2</sup> · 2`, 'Keer de afgeleide van de binnenkant.']],
+  examples: [
+    { q: `${FX} = (2${X} ${M} 1)<sup>3</sup>, bereken ${V('f')}'(1)`, steps: [{ eq: `${FD} = 3(2${X} ${M} 1)<sup>2</sup> · 2 = 6(2${X} ${M} 1)<sup>2</sup>` }, { eq: `${V('f')}'(1) = 6 · 1<sup>2</sup> = 6` }] },
+  ],
+  summary: `<ul><li>(a${X} + b)<sup>n</sup> → n(a${X} + b)<sup>n−1</sup> · a</li><li>√(a${X} + b) → a / (2√(a${X} + b))</li></ul>`,
+  levels: { 2: { t: 'Nieuw: hogere machten', h: '<p>Exponent 3 of 4: dezelfde regel. Laat de binnenkant gewoon staan en vergeet de · a niet.</p>' }, 3: { t: 'Nieuw: wortels', h: `<p>√(a${X} + b): de afgeleide is a gedeeld door 2√(a${X} + b).</p>` } },
+  explain: 'Leg aan een leerling uit wat de kettingregel doet.',
+  gen(l) {
+    if (l === 3 && Math.random() < .6) { const a = R(1, 6), x0 = R(0, 5); let s; do { s = R(1, 8); } while ((s * s - a * x0) === 0); const b = s * s - a * x0, ans = new F(a, 2 * s);
+      return Q({ html: `${FX} = ${sqrt(lin(a, b))}`, label: `Bereken ${V('f')}'(${x0})`, ans, tip: 'Typ een breuk met /, bijvoorbeeld 3/4',
+        hints: [`${FD} = ${fr(a, `2${sqrt(lin(a, b))}`)}`, `Bij ${X} = ${x0}: ${a} · ${x0} ${sg(b)} = ${s * s}`, `${sqrt(s * s)} = ${s}`],
+        sol: [{ eq: `${FD} = ${fr(a, `2${sqrt(lin(a, b))}`)}`, why: 'kettingregel' }, { eq: `${V('f')}'(${x0}) = ${fr(a, `2 · ${s}`)} = ${frF(ans)}` }], diag: x => x.eq(new F(1, 2 * s)) && a !== 1 ? `Vergeet de ${a} van de binnenkant niet.` : null }); }
+    const n = l === 1 ? 2 : R(3, 4), a = RN(-4, 4), b = RN(-6, 6), x0 = RN(-2, 3), inner = a * x0 + b, ans = n * a * inner ** (n - 1);
+    return Q({ html: `${FX} = (${lin(a, b)})<sup>${n}</sup>`, label: `Bereken ${V('f')}'(${fmt(x0)})`, ans: new F(ans),
+      hints: ['Afgeleide van buiten × afgeleide van binnen.', `${FD} = ${n}(${lin(a, b)})<sup>${n - 1 === 1 ? '' : n - 1}</sup> · ${p(a)}`, `Bij ${X} = ${fmt(x0)} is de binnenkant ${fmt(inner)}.`],
+      sol: [{ eq: `${FD} = ${n}(${lin(a, b)})${n - 1 === 1 ? '' : `<sup>${n - 1}</sup>`} · ${p(a)}`, why: 'kettingregel' }, { eq: `${V('f')}'(${fmt(x0)}) = ${n} · ${p(inner)}${n - 1 === 1 ? '' : `<sup>${n - 1}</sup>`} · ${p(a)} = ${fmt(ans)}` }],
+      diag: x => x.eq(n * inner ** (n - 1)) && a !== 1 && ans !== n * inner ** (n - 1) ? `Je bent de afgeleide van de binnenkant vergeten: keer ${p(a)}.` : null });
+  } },
+
+{ id: 'baas5', line: 5, boss: true, name: 'Afgeleidebrug', sub: 'eindbaas lijn 5' },
+);
+
+/* ================= LIJN 6 · MEETKUNDE ================= */
+const TRIPLES = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25], [12, 16, 20], [20, 21, 29]];
+STATIONS.push(
+/* ---------- 6.1 Pythagoras ---------- */
+{ id: 'pyth', line: 6, name: 'Stelling van Pythagoras', sub: 'a² + b² = c²',
+  goals: ['De schuine zijde berekenen', 'Een rechthoekszijde berekenen', 'Afronden op 1 decimaal'],
+  why: 'Pythagoras is de basis van alle afstanden in de meetkunde. Afstanden tussen punten, de straal van een cirkel en de lengte van een lijnstuk: het komt allemaal hierop neer.',
+  pre: 'Station 0.4 Machten en wortels.',
+  words: [['rechthoekszijden', 'de twee korte zijden langs de rechte hoek'], ['schuine zijde', 'de langste zijde, tegenover de rechte hoek'], ['c', 'meestal de schuine zijde']],
+  intro: [
+    { t: 'De stelling', h: `${tri({ AB: 'c', BC: 'a', AC: 'b' })}<div class="m">a<sup>2</sup> + b<sup>2</sup> = c<sup>2</sup></div><div class="m">a = 6, b = 8: c = √(36 + 64) = √100 = 10</div>` },
+    { t: 'Een korte zijde', h: `<p>Zoek je een korte zijde, dan trek je af:</p><div class="m">c = 13, a = 5: b = √(169 ${M} 25) = √144 = 12</div>` },
+  ],
+  mistakes: [['c = a + b', 'c = √(a² + b²)', 'Je mag de zijden niet optellen.'], ['c² = 100, dus c = 100', 'c = √100 = 10', 'Vergeet de wortel niet.']],
+  examples: [{ q: 'a = 4, b = 7', steps: [{ eq: 'c² = 16 + 49 = 65' }, { eq: 'c = √65 ≈ 8,1' }] }],
+  summary: `<ul><li>a² + b² = c² (c is de schuine zijde)</li><li>schuin: c = √(a² + b²)</li><li>kort: b = √(c² − a²)</li></ul>`,
+  levels: { 2: { t: 'Nieuw: een korte zijde', h: '<p>Nu ken je de schuine zijde: trek dan af onder de wortel.</p>' }, 3: { t: 'Nieuw: afronden', h: '<p>Nu komt er geen heel getal uit. Rond af op 1 decimaal.</p>' } },
+  explain: 'Leg aan een leerling uit hoe je met Pythagoras een korte zijde berekent.',
+  gen(l) {
+    if (l < 3) { const [a, b, c] = pick(TRIPLES), hyp = l === 1;
+      const lab = hyp ? { BC: String(a), AC: String(b), AB: '?' } : { BC: String(a), AB: String(c), AC: '?' };
+      return Q({ html: tri(lab), label: `Bereken de zijde met het vraagteken`, ans: new F(hyp ? c : b),
+        hints: [hyp ? 'Je zoekt de schuine zijde: optellen onder de wortel.' : 'Je zoekt een korte zijde: aftrekken onder de wortel.', hyp ? `${sup(a, 2)} + ${sup(b, 2)} = ${a * a + b * b}` : `${sup(c, 2)} ${M} ${sup(a, 2)} = ${c * c - a * a}`, `√${hyp ? c * c : b * b}`],
+        sol: [{ eq: hyp ? `c = ${sqrt(`${a * a} + ${b * b}`)} = ${sqrt(c * c)}` : `b = ${sqrt(`${c * c} ${M} ${a * a}`)} = ${sqrt(b * b)}` }, { eq: `= ${hyp ? c : b}` }],
+        diag: x => x.eq(hyp ? a + b : c - a) ? 'Je mag zijden niet optellen of aftrekken: gebruik de kwadraten.' : (x.eq(hyp ? c * c : b * b) ? 'Vergeet de wortel niet.' : (!hyp && near(x, Math.sqrt(c * c + a * a), .06) ? 'Je zoekt een korte zijde: trek af in plaats van op te tellen.' : null)) }); }
+    const a = R(2, 15), b = R(2, 15), hyp = Math.random() < .5, c = hyp ? Math.sqrt(a * a + b * b) : null;
+    if (hyp) return Qa({ html: tri({ BC: String(a), AC: String(b), AB: '?' }), label: 'Bereken de zijde met het vraagteken', approx: c, dec: 1, hints: ['Schuine zijde: c = √(a² + b²).', `${a * a} + ${b * b} = ${a * a + b * b}`, `√${a * a + b * b}`], sol: [{ eq: `c = √${a * a + b * b} ≈ ${dec(c, 1)}` }], diag: x => near(x, a * a + b * b, .5) ? 'Vergeet de wortel niet.' : null });
+    const C = Math.max(a, b) + R(1, 6), s = Math.min(a, b), v = Math.sqrt(C * C - s * s);
+    return Qa({ html: tri({ BC: String(s), AB: String(C), AC: '?' }), label: 'Bereken de zijde met het vraagteken', approx: v, dec: 1, hints: ['Korte zijde: b = √(c² − a²).', `${C * C} ${M} ${s * s} = ${C * C - s * s}`, `√${C * C - s * s}`], sol: [{ eq: `b = √(${C * C} ${M} ${s * s}) = √${C * C - s * s} ≈ ${dec(v, 1)}` }], diag: x => near(x, Math.sqrt(C * C + s * s), .06) ? 'Je zoekt een korte zijde: trek af.' : null });
+  } },
+
+/* ---------- 6.2 Afstand en midden ---------- */
+{ id: 'afst', line: 6, name: 'Afstand en midden', sub: 'Tussen twee punten',
+  goals: ['De afstand tussen twee punten berekenen', 'Het midden van een lijnstuk berekenen'],
+  why: 'In de analytische meetkunde van HAVO B reken je met coördinaten. Afstand en midden zijn de twee basisformules. Je hebt ze nodig bij cirkels (station 6.4) en bij bewijzen.',
+  pre: 'Station 6.1 Pythagoras.',
+  words: [['afstand d(A, B)', 'de lengte van het lijnstuk AB'], ['midden M', 'het punt precies halverwege A en B']],
+  intro: [
+    { t: 'Afstand = Pythagoras', h: `<div class="m">d(A, B) = √((x<sub>B</sub> ${M} x<sub>A</sub>)<sup>2</sup> + (y<sub>B</sub> ${M} y<sub>A</sub>)<sup>2</sup>)</div><div class="m">A(1, 2), B(4, 6): √(3² + 4²) = 5</div>` },
+    { t: 'Het midden', h: `<div class="m">M = (${fr(`x<sub>A</sub> + x<sub>B</sub>`, 2)}, ${fr(`y<sub>A</sub> + y<sub>B</sub>`, 2)})</div><p>Gewoon het gemiddelde van de x'en en van de y'en.</p>` },
+  ],
+  mistakes: [['d = Δx + Δy', 'd = √(Δx² + Δy²)', 'Afstand is de schuine zijde.'], ['M = (Δx / 2, …)', 'M = ((x_A + x_B) / 2, …)', 'Optellen, niet aftrekken.']],
+  examples: [{ q: `A(${M}2, 1), B(4, 9)`, steps: [{ eq: 'Δx = 6, Δy = 8' }, { eq: 'd = √(36 + 64) = 10' }, { eq: `M = (${fr(`${M}2 + 4`, 2)}, ${fr('1 + 9', 2)}) = (1, 5)` }] }],
+  summary: `<ul><li>d = √(Δx² + Δy²)</li><li>M = (gemiddelde x, gemiddelde y)</li></ul>`,
+  levels: { 2: { t: 'Nieuw: het midden', h: '<p>Tel de x-coördinaten op en deel door 2. Doe hetzelfde met y.</p>' }, 3: { t: 'Nieuw: afronden', h: '<p>Nu is de afstand geen heel getal. Rond af op 1 decimaal.</p>' } },
+  explain: 'Leg aan een leerling uit waarom de afstandsformule eigenlijk Pythagoras is.',
+  gen(l) {
+    const xa = R(-6, 6), ya = R(-6, 6);
+    if (l === 2) { const xb = R(-8, 8), yb = R(-8, 8), askX = Math.random() < .5, ans = new F(askX ? xa + xb : ya + yb, 2);
+      return Q({ html: `A${P2(xa, ya)} en B${P2(xb, yb)}`, label: `Wat is de ${askX ? X : V('y')}-coördinaat van het midden van AB?`, ans, tip: 'Kommagetal of breuk mag, bijvoorbeeld 2,5',
+        hints: ['Het midden is het gemiddelde.', askX ? `(${fmt(xa)} + ${p(xb)}) / 2` : `(${fmt(ya)} + ${p(yb)}) / 2`, `= ${fmt(askX ? xa + xb : ya + yb)} / 2`], sol: [{ eq: `${fr(`${fmt(askX ? xa : ya)} + ${p(askX ? xb : yb)}`, 2)} = ${frF(ans)}` }],
+        diag: x => x.eq(new F(askX ? xb - xa : yb - ya, 2)) && (askX ? xa : ya) !== 0 ? 'Optellen, niet aftrekken.' : null }); }
+    if (l === 1) { const [a, b, c] = pick(TRIPLES.slice(0, 5)), sx = pick([1, -1]), sy = pick([1, -1]), sw = Math.random() < .5, dx = sw ? b : a, dy = sw ? a : b;
+      return Q({ html: `A${P2(xa, ya)} en B${P2(xa + sx * dx, ya + sy * dy)}`, label: 'Bereken de afstand tussen A en B', ans: new F(c),
+        hints: ['Bereken Δx en Δy, gebruik dan Pythagoras.', `Δx = ${dx}, Δy = ${dy}`, `√(${dx * dx} + ${dy * dy}) = √${c * c}`], sol: [{ eq: `d = √(${sup(dx, 2)} + ${sup(dy, 2)}) = √${c * c} = ${c}` }],
+        diag: x => x.eq(dx + dy) ? 'Afstand is niet Δx + Δy: gebruik Pythagoras.' : (x.eq(c * c) ? 'Vergeet de wortel niet.' : null) }); }
+    const xb = R(-8, 8), yb = R(-8, 8), v = Math.hypot(xb - xa, yb - ya) || 1;
+    return Qa({ html: `A${P2(xa, ya)} en B${P2(xb, yb)}`, label: 'Bereken de afstand tussen A en B', approx: v, dec: 1,
+      hints: ['d = √(Δx² + Δy²)', `Δx = ${xb - xa}, Δy = ${yb - ya}`, `√(${(xb - xa) ** 2} + ${(yb - ya) ** 2})`], sol: [{ eq: `d = √(${(xb - xa) ** 2} + ${(yb - ya) ** 2}) ≈ ${dec(v, 1)}` }],
+      diag: x => near(x, Math.abs(xb - xa) + Math.abs(yb - ya), .06) && v !== Math.abs(xb - xa) + Math.abs(yb - ya) ? 'Gebruik Pythagoras, niet Δx + Δy.' : null });
+  } },
+
+/* ---------- 6.3 Evenwijdig en loodrecht ---------- */
+{ id: 'loodr', line: 6, name: 'Evenwijdig en loodrecht', sub: 'Richtingscoëfficiënten vergelijken',
+  goals: ['Evenwijdige lijnen hebben dezelfde rc', `Loodrechte lijnen: a<sub>1</sub> · a<sub>2</sub> = ${M}1`, 'Een lijn door een punt, evenwijdig of loodrecht op een gegeven lijn'],
+  why: 'Loodrecht staan komt in de meetkunde overal voor: hoogtelijnen, raaklijnen aan cirkels, de kortste afstand van een punt tot een lijn. Met één regel voor de rc los je het allemaal op.',
+  pre: 'Station 2.2 Lineaire functies en 0.3 Breuken.',
+  words: [['evenwijdig', 'lijnen die elkaar nooit snijden: zelfde rc'], ['loodrecht', 'lijnen die een hoek van 90° maken'], ['omgekeerde', `2 → ${fr(1, 2)}`]],
+  intro: [
+    { t: 'De regels', h: `<div class="m">evenwijdig: a<sub>1</sub> = a<sub>2</sub></div><div class="m">loodrecht: a<sub>1</sub> · a<sub>2</sub> = ${M}1 → a<sub>2</sub> = ${M}${fr(1, 'a<sub>1</sub>')}</div><p>Loodrecht op ${V('y')} = 2${X} + 3 is dus rc ${M}${fr(1, 2)}: omdraaien én het teken wisselen.</p>` },
+  ],
+  mistakes: [['loodrecht op rc 2: rc −2', `rc ${M}${fr(1, 2)}`, 'Omdraaien én teken wisselen.']],
+  examples: [{ q: `Lijn door (4, 1) loodrecht op ${V('y')} = 2${X}`, steps: [{ eq: `a = ${M}${fr(1, 2)}` }, { eq: `1 = ${M}${fr(1, 2)} · 4 + b → b = 3` }, { eq: `${V('y')} = ${M}${fr(1, 2)}${X} + 3` }] }],
+  summary: `<ul><li>evenwijdig: zelfde a</li><li>loodrecht: a₂ = −1 / a₁</li><li>b: punt invullen</li></ul>`,
+  levels: { 2: { t: 'Nieuw: loodrecht', h: '<p>Draai de rc om en wissel het teken: 3 wordt −1/3, −2/5 wordt 5/2.</p>' }, 3: { t: 'Nieuw: het startgetal', h: '<p>Bereken eerst de rc, vul dan het punt in om b te vinden.</p>' } },
+  explain: 'Leg aan een leerling uit hoe je de rc van een loodrechte lijn vindt.',
+  gen(l) {
+    const a1 = new F(RN(-6, 6), pick([1, 1, 2, 3])), b1 = RN(-8, 8), perp = l >= 2 && (l === 2 || Math.random() < .7), a2 = perp ? new F(-a1.d, a1.n) : a1;
+    const lineH = `${V('y')} = ${a1.d === 1 ? lin(a1.n, b1) : `${frF(a1)}${X}${tail(b1)}`}`;
+    if (l < 3) return Q({ html: lineH, label: `Wat is de rc van een lijn die ${perp ? 'loodrecht staat op' : 'evenwijdig is aan'} deze lijn?`, ans: a2, tip: 'Typ een breuk met /, bijvoorbeeld −1/3',
+      hints: [perp ? 'Loodrecht: a₁ · a₂ = −1.' : 'Evenwijdig: dezelfde rc.', `a₁ = ${frF(a1)}`, perp ? `Draai om en wissel het teken: ${frF(a2)}` : `a₂ = ${frF(a1)}`], sol: [{ eq: `a₂ = ${frF(a2)}`, why: perp ? 'omgedraaid en teken gewisseld' : 'zelfde rc' }],
+      diag: x => perp && x.eq(new F(-a1.n, a1.d)) ? 'Je moet ook omdraaien: −1 / a₁.' : (perp && x.eq(new F(a1.d, a1.n)) ? 'Je moet ook het teken wisselen.' : null) });
+    const px = RN(-6, 6), py = R(-6, 6), b = new F(py).sub(a2.mul(px));
+    return Q({ html: `${lineH}<div class="f">punt P${P2(px, py)}</div>`, label: `Lijn k gaat door P en staat ${perp ? 'loodrecht op' : 'evenwijdig aan'} deze lijn. k: ${V('y')} = a${X} + b. Bereken b.`, txt: true, ans: b, tip: 'Typ een breuk met /, bijvoorbeeld 7/2',
+      hints: [`Eerst de rc: ${perp ? 'loodrecht, dus −1 / a₁' : 'evenwijdig, dus dezelfde'}.`, `a = ${frF(a2)}. Vul P in: ${fmt(py)} = ${frF(a2)} · ${p(px)} + b`, `${frF(a2)} · ${p(px)} = ${frF(a2.mul(px))}`],
+      sol: [{ eq: `a = ${frF(a2)}` }, { eq: `${fmt(py)} = ${frF(a2)} · ${p(px)} + b` }, { eq: `b = ${frF(b)}` }], diag: x => x.eq(a2) ? 'Dat is a. Gevraagd is b.' : null });
+  } },
+
+/* ---------- 6.4 Cirkels ---------- */
+{ id: 'cirkel', line: 6, name: 'Cirkels', sub: '(x − a)² + (y − b)² = r²',
+  goals: ['Middelpunt en straal aflezen uit de vergelijking', 'Bepalen of een punt op, binnen of buiten de cirkel ligt'],
+  why: 'De cirkelvergelijking is gewoon Pythagoras: alle punten op afstand r van het middelpunt. Op het HAVO B-examen moet je cirkels herkennen en er snijpunten en raaklijnen mee berekenen.',
+  pre: 'Station 6.2 Afstand en midden en 2.5 Verschuiven (tekens binnen haakjes).',
+  words: [['middelpunt M(a, b)', 'het centrum van de cirkel'], ['straal r', 'afstand van het middelpunt tot de rand']],
+  intro: [
+    { t: 'De vergelijking', h: `<div class="m">(${X} ${M} a)<sup>2</sup> + (${V('y')} ${M} b)<sup>2</sup> = r<sup>2</sup></div><div class="m">(${X} ${M} 2)<sup>2</sup> + (${V('y')} + 3)<sup>2</sup> = 25<br>M(2, ${M}3), r = 5</div><p>Let op: rechts staat r<sup>2</sup>, dus neem de wortel. En het teken binnen de haakjes klapt om, net als bij verschuiven.</p>` },
+    { t: 'Op, binnen of buiten?', h: `<p>Vul het punt in de linkerkant in:</p><ul><li>uitkomst = r²: op de cirkel</li><li>kleiner: binnen</li><li>groter: buiten</li></ul>` },
+  ],
+  mistakes: [['(x + 4)²: middelpunt x = 4', 'middelpunt x = −4', 'Teken klapt om.'], ['… = 16: r = 16', 'r = √16 = 4', 'Rechts staat r².']],
+  examples: [{ q: `(${X} + 1)<sup>2</sup> + (${V('y')} ${M} 2)<sup>2</sup> = 13, punt (2, 4)`, steps: [{ eq: '(2 + 1)² + (4 − 2)² = 9 + 4 = 13' }, { eq: '13 = r²: het punt ligt óp de cirkel' }] }],
+  summary: `<ul><li>M(a, b): tekens binnen de haakjes omklappen</li><li>r = √(rechterkant)</li><li>punt invullen: = r² op, < binnen, > buiten</li></ul>`,
+  levels: { 2: { t: 'Nieuw: de straal', h: '<p>Rechts staat r². Neem de wortel. Is het geen kwadraat, rond dan af.</p>' }, 3: { t: 'Nieuw: op, binnen of buiten', h: '<p>Vul het punt in en vergelijk met r².</p>' } },
+  explain: 'Leg aan een leerling uit waarom de cirkelvergelijking eigenlijk Pythagoras is.',
+  gen(l) {
+    const a = RN(-7, 7), b = RN(-7, 7), r = R(2, 9), r2 = l === 2 && Math.random() < .5 ? R(5, 60) : r * r;
+    const eq = `(${lin(1, -a)})<sup>2</sup> + (${lin(1, -b, V('y'))})<sup>2</sup> = ${r2}`;
+    if (l === 1) { const askX = Math.random() < .5, ans = askX ? a : b;
+      return Q({ html: eq, label: `Wat is de ${askX ? X : V('y')}-coördinaat van het middelpunt?`, ans: new F(ans), hints: ['Vergelijk met (x − a)² + (y − b)² = r².', `(${askX ? lin(1, -a) : lin(1, -b, V('y'))}) = (${askX ? X : V('y')} ${M} ${p(ans)})`, `Het middelpunt is (${fmt(a)}, ${fmt(b)}).`], sol: [{ eq: `M(${fmt(a)}, ${fmt(b)})` }], diag: x => x.eq(-ans) ? 'Het teken binnen de haakjes klapt om.' : null }); }
+    if (l === 2) { const v = Math.sqrt(r2), exact = Number.isInteger(v);
+      const o = { html: eq, label: 'Wat is de straal?', hints: ['Rechts staat r².', `r = √${r2}`, exact ? `${v} · ${v} = ${r2}` : 'Rond af op 1 decimaal.'], sol: [{ eq: `r = √${r2}${exact ? ` = ${v}` : ` ≈ ${dec(v, 1)}`}` }], diag: x => x.eq(r2) ? 'Rechts staat r², neem de wortel.' : null };
+      return exact ? Q(Object.assign(o, { ans: new F(v) })) : Qa(Object.assign(o, { approx: v, dec: 1 })); }
+    const kind = pick([0, 1, 2]); let px, py, d2;
+    if (kind === 0) { const [p1, p2, h] = pick(TRIPLES.filter(t => t[2] <= 13)); const R0 = h; px = a + pick([p1, -p1]); py = b + pick([p2, -p2]); return C({ html: `(${lin(1, -a)})<sup>2</sup> + (${lin(1, -b, V('y'))})<sup>2</sup> = ${R0 * R0}<div class="f">punt P${P2(px, py)}</div>`, label: 'Waar ligt punt P?', options: ['Op de cirkel', 'Binnen de cirkel', 'Buiten de cirkel'], hints: ['Vul P in de linkerkant in.', `(${fmt(px)} ${M} ${p(a)})² + (${fmt(py)} ${M} ${p(b)})² = ${p1 * p1 + p2 * p2}`, `Vergelijk met ${R0 * R0}.`], sol: [{ eq: `${(px - a) ** 2} + ${(py - b) ** 2} = ${R0 * R0} = r²` }, { eq: 'Op de cirkel' }] }); }
+    do { px = a + RN(-9, 9); py = b + R(-9, 9); d2 = (px - a) ** 2 + (py - b) ** 2; } while (d2 === r * r || (kind === 1 ? d2 > r * r : d2 < r * r));
+    const ans = d2 < r * r ? 'Binnen de cirkel' : 'Buiten de cirkel';
+    return C({ html: `${eq}<div class="f">punt P${P2(px, py)}</div>`, label: 'Waar ligt punt P?', options: [ans, ans.startsWith('Binnen') ? 'Buiten de cirkel' : 'Binnen de cirkel', 'Op de cirkel'],
+      hints: ['Vul P in de linkerkant in.', `(${fmt(px)} ${M} ${p(a)})² + (${fmt(py)} ${M} ${p(b)})² = ${(px - a) ** 2} + ${(py - b) ** 2} = ${d2}`, `Vergelijk ${d2} met ${r * r}.`], sol: [{ eq: `${d2} ${d2 < r * r ? '<' : '>'} ${r * r}` }, { eq: ans }] });
+  } },
+
+/* ---------- 6.5 Hoeken en lijnen ---------- */
+{ id: 'hoeklijn', line: 6, name: 'Hoeken tussen lijnen', sub: 'tan α = rc',
+  goals: [`De hoek van een lijn met de ${X}-as: tan α = a`, 'De hoek tussen twee lijnen berekenen'],
+  why: 'Hier komen goniometrie (lijn 4) en lijnen (lijn 2) samen. Hoe steil is een weg, onder welke hoek kruisen twee wegen? Het laatste station voor de eindbestemming.',
+  pre: 'Station 4.2 Hoeken berekenen en 2.2 Lineaire functies.',
+  words: [['hellingshoek', `de hoek tussen de lijn en de ${X}-as`], ['tan α = a', 'de rc is de tangens van de hellingshoek']],
+  intro: [
+    { t: 'Hellingshoek', h: `<p>De rc is Δy/Δx: overstaand gedeeld door aanliggend. Dat is de tangens!</p><div class="m">${V('y')} = 2${X} + 1: tan α = 2 → α = tan<sup>${M}1</sup>(2) ≈ 63,4°</div>` },
+    { t: 'Hoek tussen twee lijnen', h: `<p>Bereken beide hellingshoeken en trek ze van elkaar af. Is het meer dan 90°, neem dan 180° min die uitkomst.</p><div class="m">α₁ = 63,4°, α₂ = 26,6° → hoek = 36,9°</div>` },
+  ],
+  mistakes: [['α = tan(2)', 'α = tan⁻¹(2)', 'Je zoekt de hoek: de inverse.']],
+  examples: [{ q: `${V('y')} = ${M}${X} + 4`, steps: [{ eq: `tan α = ${M}1 → tan⁻¹(${M}1) = ${M}45°` }, { eq: `De lijn maakt een hoek van 45° met de ${X}-as`, why: 'dalende lijn: neem de grootte' }] }],
+  summary: `<ul><li>tan α = a → α = tan⁻¹(a)</li><li>hoek tussen lijnen: |α₁ − α₂|, en als > 90°: 180° − …</li></ul>`,
+  levels: { 2: { t: 'Nieuw: dalende lijnen', h: '<p>Bij een negatieve rc geeft tan⁻¹ een negatieve hoek. De hoek met de x-as is dan de grootte daarvan.</p>' }, 3: { t: 'Nieuw: twee lijnen', h: '<p>Bereken beide hoeken en het verschil. Een hoek tussen lijnen is altijd tussen 0° en 90°.</p>' } },
+  explain: 'Leg aan een leerling uit waarom tan α gelijk is aan de richtingscoëfficiënt.',
+  gen(l) {
+    const at = x => Math.atan(x) * 180 / Math.PI;
+    const a1 = l === 1 ? pick([0.5, 1, 2, 3, 4, 1.5, 0.25]) : RN(-5, 5) / pick([1, 2]);
+    if (l < 3) { const v = Math.abs(at(a1));
+      return Qa({ html: `${V('y')} = ${dec(a1, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1')}${X} + ${R(1, 9)}`, label: `Bereken de hoek die de lijn maakt met de ${X}-as`, approx: v, dec: 1,
+        hints: ['tan α = rc.', `α = tan⁻¹(${dec(a1, 2)})`, 'Rekenmachine op DEG.'], sol: [{ eq: `α = tan⁻¹(${dec(Math.abs(a1), 2)}) ≈ ${dec(v, 1)}${DEG}` }], diag: x => near(x, Math.abs(Math.atan(a1)), .06) ? 'Rekenmachine op DEG!' : null }); }
+    let a2; do { a2 = RN(-5, 5) / pick([1, 2]); } while (a2 === a1);
+    let d = Math.abs(at(a1) - at(a2)); if (d > 90) d = 180 - d;
+    return Qa({ html: `${V('y')} = ${dec(a1, 1).replace(/,0$/, '')}${X} &nbsp;en&nbsp; ${V('y')} = ${dec(a2, 1).replace(/,0$/, '')}${X} + 3`, label: 'Bereken de (scherpe) hoek tussen de lijnen', approx: d, dec: 1,
+      hints: ['Bereken beide hellingshoeken.', `α₁ ≈ ${dec(at(a1), 1)}°, α₂ ≈ ${dec(at(a2), 1)}°`, 'Neem het verschil; meer dan 90°? Dan 180° min het verschil.'],
+      sol: [{ eq: `α₁ ≈ ${dec(at(a1), 1)}°, α₂ ≈ ${dec(at(a2), 1)}°` }, { eq: `hoek ≈ ${dec(d, 1)}${DEG}` }], diag: x => near(x, 180 - d, .06) ? 'Een hoek tussen lijnen is altijd de scherpe hoek (≤ 90°).' : null });
+  } },
+
+{ id: 'baas6', line: 6, boss: true, name: 'Eindstation HAVO B', sub: 'eindbaas lijn 6' },
+);
+
 const FUTURE = [
   ['l1', 1, 'Algebra', 'haakjes, ontbinden, abc-formule'],
   ['l2', 2, 'Functies en grafieken', 'lijnen, parabolen, verschuiven'],
@@ -793,11 +2007,11 @@ const FUTURE = [
 const STORE = 'wiskundelijn-v1';
 function load() { try { const s = localStorage.getItem(STORE); if (s) return JSON.parse(s); } catch (e) {} return null; }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {} }
-let st = Object.assign({ xp: 0, streak: { count: 0, last: null, tickets: 1, week: null }, s: {}, best: { sprint: 0 }, notes: {}, bossWon: false }, load() || {});
+let st = Object.assign({ xp: 0, streak: { count: 0, last: null, tickets: 1, week: null }, s: {}, best: { sprint: 0 }, notes: {}, boss: {} }, load() || {});
+if (st.bossWon && !st.boss[0]) st.boss[0] = true;
 const ss = id => st.s[id] || (st.s[id] = { m: 0, last: 0, n: 0, ok: 0, open: false });
 const byId = id => STATIONS.find(s => s.id === id);
 const lvlOf = m => m < 35 ? 1 : m < 70 ? 2 : 3;
-const CODE = { neg: '0.1', volg: '0.2', breuk: '0.3', macht: '0.4', form: '0.5', verg: '0.6', baas: 'C' };
 
 /* ============ Tijd & reeks ============ */
 const today = () => new Date().toLocaleDateString('sv');
@@ -821,11 +2035,34 @@ const RANKS = [['Reiziger', 0], ['Conducteur', 300], ['Machinist', 1000], ['Stat
 function rankInfo() { let i = 0; RANKS.forEach((r, j) => { if (st.xp >= r[1]) i = j; }); const cur = RANKS[i], nx = RANKS[i + 1]; return { name: cur[0], next: nx, pct: nx ? Math.round((st.xp - cur[1]) / (nx[1] - cur[1]) * 100) : 100 }; }
 function addXP(n) { const before = rankInfo().name; st.xp += n; if (S) S.xp += n; const after = rankInfo().name; if (after !== before) setTimeout(() => toast(`Promotie: je bent nu ${after}`), 900); save(); }
 
+/* ============ Lijnen ============ */
+const LINES = [
+  { n: 0, name: 'Basis', sub: 'de brug van VMBO naar HAVO 4', col: '#EE352E', intro: LINE0.intro },
+  { n: 1, name: 'Algebra', sub: 'haakjes, ontbinden, abc-formule', col: '#FF6319', intro: '<p>Lijn 1 is de gereedschapskist van HAVO B: haakjes wegwerken, ontbinden en kwadratische vergelijkingen oplossen. Bijna elke opgave in de volgende lijnen gebruikt deze technieken.</p>' },
+  { n: 2, name: 'Functies en grafieken', sub: 'lijnen, parabolen, verschuiven', col: '#00933C', intro: '<p>Op Lijn 2 krijgen formules een gezicht: grafieken. Je leert rechte lijnen en parabolen lezen, snijpunten en toppen berekenen en grafieken verschuiven.</p>' },
+  { n: 3, name: 'Exponentieel en log', sub: 'groei, logaritmen', col: '#0039A6', intro: '<p>Lijn 3 gaat over groei met een vast percentage: rente, bevolking, verval. Met logaritmen los je op wanneer iets een bepaalde grens bereikt.</p>' },
+  { n: 4, name: 'Goniometrie', sub: 'sin, cos, eenheidscirkel', col: '#D6006F', intro: '<p>Lijn 4 begint in de rechthoekige driehoek en eindigt bij golven: sinus en cosinus als functies die zich herhalen, zoals getijden en reuzenraderen.</p>' },
+  { n: 5, name: 'Veranderingen', sub: 'afgeleide, raaklijn, extremen', col: '#FCCC0A', intro: '<p>Lijn 5 is het hart van HAVO B: differentiëren. Met de afgeleide bereken je hellingen, raaklijnen en de toppen van grafieken.</p>' },
+  { n: 6, name: 'Meetkunde', sub: 'afstanden, lijnen, cirkels', col: '#00A3A1', intro: '<p>De laatste lijn: meetkunde met coördinaten. Pythagoras, afstanden, loodrechte lijnen, cirkels en hoeken komen hier samen. Daarna ben je op je eindbestemming.</p>' },
+];
+LINES.forEach(L => { L.all = STATIONS.filter(s => s.line === L.n); L.learn = L.all.filter(s => !s.boss); L.boss = L.all.find(s => s.boss); });
+const CODE = {};
+LINES.forEach(L => { L.learn.forEach((s, i) => { CODE[s.id] = `${L.n}.${i + 1}`; }); CODE[L.boss.id] = `${L.n}.C`; });
+
 /* ============ Status stations ============ */
 const LEARN = STATIONS.filter(s => !s.boss);
-function unlocked(i) { const s = STATIONS[i]; if (s.boss) return LEARN.every(x => ss(x.id).m >= 60); return i === 0 || ss(s.id).open || ss(STATIONS[i - 1].id).m >= 60; }
+const lineOpen = n => n === 0 || !!st.boss[n - 1];
+const lineDone = n => !!st.boss[n];
+function unlocked(s) {
+  if (!lineOpen(s.line)) return false;
+  const L = LINES[s.line].learn;
+  if (s.boss) return L.every(x => ss(x.id).m >= 60);
+  const k = L.indexOf(s);
+  return k === 0 || ss(s.id).open || ss(L[k - 1].id).m >= 60;
+}
 function needsReview(id) { const s = ss(id); if (s.m < 60 || !s.last) return false; const days = (Date.now() - s.last) / 864e5; return days > (s.m >= 90 ? 7 : s.m >= 80 ? 4 : 2); }
 function updM(id, ok, hints, lv) { const s = ss(id); s.n++; s.last = Date.now(); if (ok) { s.ok++; s.m = Math.min(100, s.m + (hints ? 3 : 4 + lv * 2)); } else s.m = Math.max(0, s.m - 5); }
+const mastered = L => L.learn.filter(s => ss(s.id).m >= 80).length;
 
 /* ============ Hulp ============ */
 const app = document.getElementById('app');
@@ -835,53 +2072,77 @@ function render() { app.innerHTML = VIEWS[VIEW.name](); }
 let toastT;
 function toast(msg) { const t = document.getElementById('toast'); t.innerHTML = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 const PRAISE = ['Goed.', 'Klopt.', 'Precies.', 'Helemaal goed.', 'Netjes.', 'Juist.'];
-const sign = (title, sub, left = `<button class="x" data-a="home" aria-label="Terug">←</button>`, right = '') =>
-  `<header class="sign">${left}<span class="bullet">0</span><h1>${title}${sub ? `<small>${sub}</small>` : ''}</h1>${right}</header>`;
+const sign = (title, sub, left = `<button class="x" data-a="home" aria-label="Terug">←</button>`, right = '', n = 0) =>
+  `<header class="sign">${left}<span class="bullet b${n}">${n}</span><h1>${title}${sub ? `<small>${sub}</small>` : ''}</h1>${right}</header>`;
+const prog = (m, n = 0) => `<div class="progress"><i style="width:${m}%;background:${LINES[n].col}"></i></div>`;
+const MONO = 'font-family="IBM Plex Mono, ui-monospace, monospace"';
+const svgBullet = (x, y, n, r = 11) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${LINES[n].col}"/><text x="${x}" y="${y + .5}" fill="${n === 5 ? '#161514' : '#fff'}" font-size="${r * 1.1}" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text>`;
 
-/* ============ Netkaart ============ */
-const POS = { neg: [60, 52], volg: [60, 118], breuk: [60, 184], macht: [104, 250], form: [150, 322], verg: [150, 388], baas: [150, 462] };
-const LINECOL = ['#FF6319', '#00933C', '#0039A6', '#D6006F', '#FCCC0A', '#00A3A1'];
-function mapSVG() {
-  const [cx, cy] = POS.baas;
-  let stripes = '', nums = '';
-  LINECOL.forEach((c, i) => {
-    const o = (i - 2.5) * 9, x0 = cx + o * .7071, y0 = cy - o * .7071;
-    stripes += `<line x1="${x0}" y1="${y0}" x2="${x0 + 260}" y2="${y0 + 260}" stroke="${c}" stroke-width="7.5"/>`;
-    const mx = x0 + 96, my = y0 + 96;
-    nums += `<text x="${mx}" y="${my}" transform="rotate(45 ${mx} ${my})" fill="${i === 4 ? '#161514' : '#fff'}" font-size="7" font-weight="700" text-anchor="middle" dominant-baseline="central">${i + 1}</text>`;
+/* ============ Netkaart: alle lijnen ============ */
+const ROUTE = [
+  [[40, 44], [40, 190]],
+  [[40, 190], [40, 210], [100, 270], [320, 270]],
+  [[320, 270], [320, 410]],
+  [[320, 410], [320, 430], [260, 490], [40, 490]],
+  [[40, 490], [40, 630]],
+  [[40, 630], [40, 650], [100, 710], [320, 710]],
+  [[320, 710], [320, 850]],
+];
+const LABEL = [[62, 118, 'start'], [210, 246, 'middle'], [298, 338, 'end'], [150, 466, 'middle'], [62, 558, 'start'], [210, 686, 'middle'], [298, 778, 'end']];
+function along(pts, f) {
+  const seg = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+  let t = f * tot;
+  for (let i = 0; i < seg.length; i++) { if (t <= seg[i] || i === seg.length - 1) { const r = seg[i] ? t / seg[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r]; } t -= seg[i]; }
+}
+function netSVG() {
+  let lines = '', dots = '', labels = '';
+  LINES.forEach(L => {
+    const pts = ROUTE[L.n], open = lineOpen(L.n), col = open ? L.col : '#D9D3C7';
+    lines += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>`;
+    L.learn.forEach((s, i) => {
+      const [x, y] = along(pts, (i + 1) / (L.learn.length + 1)), m = ss(s.id).m, u = unlocked(s);
+      dots += m >= 80 ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#161514" stroke="#FBF9F4" stroke-width="1.5"/>` : u ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#FBF9F4" stroke="#161514" stroke-width="2.5"/>` : `<circle cx="${x}" cy="${y}" r="3.5" fill="#FBF9F4" stroke="${open ? '#161514' : '#A39D93'}" stroke-width="1.5"/>`;
+    });
+    const [ex, ey] = pts[pts.length - 1];
+    dots += `<g class="stn" data-a="open" data-arg="${L.boss.id}"><circle cx="${ex}" cy="${ey}" r="16" fill="transparent"/><circle cx="${ex}" cy="${ey}" r="10" fill="${lineDone(L.n) ? '#161514' : '#FBF9F4'}" stroke="#161514" stroke-width="3.5"/></g>`;
+    const [lx, ly, an] = LABEL[L.n], bx = an === 'start' ? lx + 11 : an === 'end' ? lx - 11 : lx - 70, tx = an === 'start' ? lx + 28 : an === 'end' ? lx - 28 : lx - 54;
+    const tan = an === 'middle' ? 'start' : an, status = !open ? 'gesloten' : lineDone(L.n) ? 'voltooid' : `${mastered(L)}/${L.learn.length} beheerst`;
+    const w = 190, hx = an === 'start' ? lx - 6 : an === 'end' ? lx - w + 6 : lx - 84;
+    labels += `<g class="stn" data-a="line" data-arg="${L.n}"><rect class="hit" x="${hx}" y="${ly - 22}" width="${w}" height="40" fill="transparent"/>${svgBullet(bx, ly - 5, L.n)}
+      <text x="${tx}" y="${ly - 1}" text-anchor="${tan}" font-size="15" font-weight="700" fill="${open ? '#161514' : '#A39D93'}">${L.name}</text>
+      <text x="${tx}" y="${ly + 12}" text-anchor="${tan}" ${MONO} font-size="10" fill="#5E5A54">${status}</text></g>`;
   });
-  const stations = STATIONS.map((s, i) => {
-    const [x, y] = POS[s.id], open = unlocked(i), m = s.boss ? (st.bossWon ? 100 : 0) : ss(s.id).m;
-    const done = s.boss ? st.bossWon : m >= 80, rev = !s.boss && needsReview(s.id);
-    const col = open ? '#161514' : '#A39D93';
-    const status = !open ? 'gesloten' : s.boss ? (st.bossWon ? 'verslagen' : 'eindbaas · overstap 1–6') : `${m}%${done ? ' · beheerst' : ''}`;
-    const name = s.boss ? 'Centraal' : s.name;
-    const left = s.boss, lx = left ? x - 22 : x + (s.id === 'macht' ? 22 : 18), anchor = left ? 'end' : 'start';
-    const marker = s.boss
-      ? `<circle cx="${x}" cy="${y}" r="13" fill="${done ? '#161514' : '#FBF9F4'}" stroke="#161514" stroke-width="3.5"/>`
+  return `<svg viewBox="0 0 360 880" role="img" aria-label="Netkaart van alle lijnen">${lines}${dots}${labels}
+    <text x="58" y="48" ${MONO} font-size="10" fill="#5E5A54">VERTREK  VMBO</text>
+    <text x="298" y="855" text-anchor="end" font-size="15" font-weight="700" fill="${lineDone(6) ? '#161514' : '#A39D93'}">HAVO wiskunde B</text>
+    <text x="298" y="868" text-anchor="end" ${MONO} font-size="10" fill="#5E5A54">eindbestemming</text></svg>`;
+}
+
+/* ============ Lijnkaart: één lijn ============ */
+function lineSVG(n) {
+  const L = LINES[n], x = 46, gap = 70, y0 = 56, all = [...L.learn, L.boss], H = y0 + (all.length - 1) * gap + 60, open = lineOpen(n), col = open ? L.col : '#D9D3C7';
+  const items = all.map((s, i) => {
+    const y = y0 + i * gap, u = unlocked(s), m = s.boss ? (lineDone(n) ? 100 : 0) : ss(s.id).m, done = s.boss ? lineDone(n) : m >= 80, rev = !s.boss && needsReview(s.id);
+    const marker = s.boss ? `<circle cx="${x}" cy="${y}" r="13" fill="${done ? '#161514' : '#FBF9F4'}" stroke="#161514" stroke-width="3.5"/>`
       : done ? `<circle cx="${x}" cy="${y}" r="7.5" fill="#161514" stroke="#FBF9F4" stroke-width="2"/>`
-      : open ? `<circle cx="${x}" cy="${y}" r="7.5" fill="#FBF9F4" stroke="#161514" stroke-width="3"/>`
-      : `<circle cx="${x}" cy="${y}" r="5" fill="#FBF9F4" stroke="#A39D93" stroke-width="2"/>`;
-    const hit = left ? `<rect class="hit" x="0" y="${y - 22}" width="${x + 16}" height="44" fill="transparent"/>` : `<rect class="hit" x="${x - 16}" y="${y - 20}" width="${360 - x + 16}" height="40" fill="transparent"/>`;
-    return `<g class="stn" data-a="open" data-arg="${s.id}">${hit}${marker}
-      <text x="${lx}" y="${y - 2}" text-anchor="${anchor}" font-size="15" font-weight="700" fill="${col}" letter-spacing="-.2">${name}</text>
-      <text x="${lx}" y="${y + 13}" text-anchor="${anchor}" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" fill="${rev ? '#EE352E' : '#5E5A54'}">${CODE[s.id]}  ${rev ? 'herhalen' : status}</text></g>`;
+      : u ? `<circle cx="${x}" cy="${y}" r="7.5" fill="#FBF9F4" stroke="#161514" stroke-width="3"/>` : `<circle cx="${x}" cy="${y}" r="5" fill="#FBF9F4" stroke="#A39D93" stroke-width="2"/>`;
+    const status = !u ? 'gesloten' : s.boss ? (done ? 'verslagen' : n < 6 ? `eindbaas · overstap naar lijn ${n + 1}` : 'eindbaas · eindbestemming') : rev ? 'herhalen' : `${m}%${done ? ' · beheerst' : ''}`;
+    return `<g class="stn" data-a="open" data-arg="${s.id}"><rect class="hit" x="${x - 20}" y="${y - 24}" width="${360 - x + 20}" height="48" fill="transparent"/>${marker}
+      <text x="${x + 24}" y="${y - 2}" font-size="15.5" font-weight="700" fill="${u ? '#161514' : '#A39D93'}" letter-spacing="-.2">${s.name}</text>
+      <text x="${x + 24}" y="${y + 13}" ${MONO} font-size="10.5" fill="${rev && u ? '#EE352E' : '#5E5A54'}">${CODE[s.id]}  ${status}</text></g>`;
   }).join('');
-  return `<svg viewBox="0 0 360 640" role="img" aria-label="Netkaart van Lijn 0">
-    <g>${stripes}${nums}</g>
-    <path d="M60 30 V202 Q60 212 67 219 L143 295 Q150 302 150 312 V462" fill="none" stroke="#EE352E" stroke-width="10" stroke-linejoin="round"/>
-    <circle cx="60" cy="16" r="13" fill="#EE352E"/><text x="60" y="17" fill="#fff" font-size="14" font-weight="700" text-anchor="middle" dominant-baseline="central">0</text>
-    <text x="82" y="20" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" fill="#5E5A54">VERTREK  VMBO</text>
-    ${stations}
-    <text x="20" y="626" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10.5" fill="#5E5A54">LIJN 1–6  RICHTING HAVO WISKUNDE B</text>
-  </svg>`;
+  return `<svg viewBox="0 0 360 ${H}" role="img" aria-label="Kaart van lijn ${n}">
+    <line x1="${x}" y1="14" x2="${x}" y2="${y0 + (all.length - 1) * gap}" stroke="${col}" stroke-width="10" stroke-linecap="round"/>
+    <text x="${x + 24}" y="20" ${MONO} font-size="10" fill="#5E5A54">${n === 0 ? 'VERTREK  VMBO' : `OVERSTAP VAN LIJN ${n - 1}`}</text>${items}
+    <text x="${x + 24}" y="${H - 10}" ${MONO} font-size="10" fill="#5E5A54">${n < 6 ? `OVERSTAP NAAR LIJN ${n + 1} · ${LINES[n + 1].name.toUpperCase()}` : 'EINDBESTEMMING  HAVO WISKUNDE B'}</text></svg>`;
 }
 
 /* ============ Views ============ */
 const VIEWS = {
 home() {
   const r = rankInfo(), streak = streakNow(), tickets = st.streak.week === weekKey() ? st.streak.tickets : 1;
-  const done = LEARN.filter(s => ss(s.id).m >= 80).length;
+  const done = LEARN.filter(s => ss(s.id).m >= 80).length, cur = [...LINES].reverse().find(L => lineOpen(L.n));
   return `
   <section class="cover">
     <h1>Wiskunde Lijn</h1>
@@ -894,35 +2155,45 @@ home() {
     <span class="mono muted">${r.next ? `nog ${r.next[1] - st.xp} XP tot ${r.next[0].toLowerCase()}` : 'hoogste rang'}</span>
     <span class="num">${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij${tickets ? ' · 1 kaartje' : ''}</span>
   </section>
-  <button class="band" data-a="ritpick"><span class="bullet">0</span><span class="t">Start treinrit<small>De app kiest wat je nu moet oefenen</small></span><span class="arr">→</span></button>
+  <button class="band" data-a="ritpick"><span class="bullet b${cur.n}">${cur.n}</span><span class="t">Start treinrit<small>De app kiest wat je nu moet oefenen</small></span><span class="arr">→</span></button>
   <div class="list" style="border-top:0">
+    <button class="li" data-a="line" data-arg="${cur.n}"><span class="t">Verder op Lijn ${cur.n} <small>${cur.name}</small></span><span class="mono">${mastered(cur)}/${cur.learn.length}</span></button>
     <button class="li" data-a="sprint"><span class="t">Sprint <small>60 seconden snel rekenen</small></span><span class="mono">record ${st.best.sprint}</span></button>
     <button class="li" data-a="notes"><span class="t">Notitieboek <small>jouw eigen uitleg</small></span><span class="mono">${Object.values(st.notes).filter(Boolean).length} / ${LEARN.length}</span></button>
   </div>
   <div class="sect"><h2>Netkaart</h2><span class="mono muted">${done} van ${LEARN.length} stations beheerst</span></div>
-  <div class="map">${mapSVG()}</div>
+  <div class="map">${netSVG()}</div>
   <div class="sect"><h2>Lijnen</h2><span class="mono muted">dienstregeling</span></div>
   <div class="list lines" style="border-top:0">
-    <div class="li"><span class="bullet">0</span><span class="t">Basis</span><span class="mono">in dienst</span></div>
-    ${FUTURE.map(f => `<div class="li off"><span class="bullet b${f[1]}">${f[1]}</span><span class="t">${f[2]}<br><small>${f[3]}</small></span><span class="mono muted">in aanbouw</span></div>`).join('')}
+    ${LINES.map(L => `<button class="li ${lineOpen(L.n) ? '' : 'off'}" data-a="line" data-arg="${L.n}"><span class="bullet b${L.n}">${L.n}</span><span class="t">${L.name}<br><small>${L.sub}</small></span><span class="mono ${lineOpen(L.n) ? '' : 'muted'}">${lineDone(L.n) ? 'voltooid' : lineOpen(L.n) ? 'in dienst' : 'gesloten'}</span></button>`).join('')}
   </div>
   <button class="linkish" data-a="howto">Hoe werkt deze gids?</button>
-  <p class="small-print">Een station gaat open als je het vorige voor 60% beheerst. Stations die je al kunt, komen na een paar dagen terug om te herhalen. Mis je een dag, dan houdt je wekelijkse vertragingskaartje je reeks in stand. Kaart niet op schaal.</p>`;
+  <p class="small-print">Een station gaat open als je het vorige voor 60% beheerst. Een nieuwe lijn gaat open als je de eindbaas van de vorige lijn verslaat. Stations die je al kunt, komen na een paar dagen terug om te herhalen. Kaart niet op schaal.</p>`;
+},
+line() {
+  const n = VIEW.n, L = LINES[n], open = lineOpen(n);
+  return sign(L.name, `lijn ${n} · ${mastered(L)} van ${L.learn.length} stations beheerst`, undefined, '', n) +
+    prog(Math.round(L.learn.reduce((a, s) => a + ss(s.id).m, 0) / L.learn.length), n) + `
+    <div class="ex">${L.intro}${open ? '' : `<p><b>Deze lijn is nog gesloten.</b> Hij gaat open als je op Lijn ${n - 1} de eindbaas ${LINES[n - 1].boss.name} verslaat.</p>`}</div>
+    <div class="map">${lineSVG(n)}</div>
+    ${n < 6 ? `<div class="row"><button class="btn line" data-a="line" data-arg="${n + 1}">Volgende lijn: ${LINES[n + 1].name} →</button></div>` : ''}`;
 },
 station() {
   const s = byId(VIEW.id), i = STATIONS.indexOf(s);
-  if (s.boss) return sign('Centraal', 'eindbaas lijn 0') + `
-    <div class="ex"><div class="no">LAATSTE HALTE</div><h3>Acht vragen. Zes goed en Lijn 0 is klaar.</h3>
-    <p>Je krijgt vragen op het hoogste niveau, uit alle zes stations door elkaar. Hints mogen. De uitwerking zie je na elke vraag.</p>
+  const backL = `<button class="x" data-a="line" data-arg="${s.line}" aria-label="Terug">←</button>`;
+  if (s.boss) { const n = s.line, won = lineDone(n);
+    return sign(s.name, `eindbaas lijn ${n}`, backL, '', n) + `
+    <div class="ex"><div class="no">LAATSTE HALTE VAN LIJN ${n}</div><h3>Acht vragen. Zes goed en ${n < 6 ? `Lijn ${n + 1} · ${LINES[n + 1].name} gaat open.` : 'je bent op je eindbestemming.'}</h3>
+    <p>Je krijgt vragen op het hoogste niveau, uit alle ${LINES[n].learn.length} stations van deze lijn door elkaar. Hints mogen. De uitwerking zie je na elke vraag.</p>
     <p>Twijfel je over een onderwerp? Kijk dan eerst nog even naar het spiekbriefje van dat station.</p>
-    ${st.bossWon ? '<p class="muted">Je hebt de eindbaas al eens verslagen. Lukt het nog een keer?</p>' : ''}</div>
-    <div class="row"><button class="btn" data-a="boss">Uitdaging aannemen</button></div>`;
+    ${won ? '<p class="muted">Je hebt deze eindbaas al verslagen. Lukt het nog een keer?</p>' : ''}</div>
+    <div class="row"><button class="btn" data-a="boss" data-arg="${n}">Uitdaging aannemen</button></div>`; }
   const m = ss(s.id).m, tab = VIEW.tab || 'uitleg';
   let body = '';
   if (tab === 'overzicht') {
     const first = !ss(s.id).seen;
     body = `${first ? `<p class="lead">Je komt aan op station ${CODE[s.id]}: <b>${s.name}</b>.</p>` : ''}
-      ${i === 0 ? `<div class="ex"><div class="no">LIJN 0</div><h3>Je begint aan ${LINE0.title}</h3>${LINE0.intro}</div>` : ''}
+      ${LINES[s.line].learn[0] === s ? `<div class="ex"><div class="no">LIJN ${s.line}</div><h3>Je begint aan Lijn ${s.line} · ${LINES[s.line].name}</h3>${LINES[s.line].intro}</div>` : ''}
       <div class="ex"><div class="no">WAT GA JE LEREN</div><ul class="goals">${s.goals.map(g => `<li><span>${g}</span></li>`).join('')}</ul></div>
       <div class="ex"><div class="no">WAAROM IS DIT BELANGRIJK</div><p>${s.why}</p></div>
       <div class="ex"><div class="no">WAT MOET JE AL KUNNEN</div><p>${s.pre}</p></div>
@@ -947,7 +2218,7 @@ station() {
       ${n >= ex.steps.length && !last ? `<div class="row"><button class="btn text" data-a="practice" data-arg="${s.id}">Of meteen oefenen</button></div>` : ''}`;
   }
   const tabs = [['overzicht', 'Overzicht'], ['uitleg', 'Uitleg'], ['voorbeeld', 'Voorbeelden']];
-  return sign(s.name, `station ${CODE[s.id]} · ${m}% beheerst`) + `<div class="progress"><i style="width:${m}%"></i></div>
+  return sign(s.name, `station ${CODE[s.id]} · ${m}% beheerst`, backL, '', s.line) + prog(m, s.line) + `
     <div class="tabs">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-a="tab" data-arg="${t[0]}">${t[1]}</button>`).join('')}<button data-a="practice" data-arg="${s.id}">Oefenen</button></div>
     ${body}`;
 },
@@ -961,7 +2232,8 @@ welcome() {
       <li><span class="mono">B</span><span><b>Uitleg en voorbeelden</b>Korte uitleg, veelgemaakte fouten, een spiekbriefje en voorbeelden die je stap voor stap doortikt.</span></li>
       <li><span class="mono">C</span><span><b>Oefenen</b>Vragen die moeilijker worden als je beter wordt. Vast? Gebruik een hint, het kladblok of de uitlegknop.</span></li>
       <li><span class="mono">D</span><span><b>Doorrijden</b>Bij 60% gaat het volgende station open. Bij 80% beheers je het. Wat je kunt, komt later terug om te herhalen.</span></li>
-      <li><span class="mono">E</span><span><b>Treinrit</b>Weinig tijd? Kies een treinrit van 5 tot 20 minuten en de app kiest zelf wat je moet oefenen.</span></li>
+      <li><span class="mono">E</span><span><b>Overstappen</b>Aan het eind van elke lijn wacht een eindbaas. Versla je die, dan gaat de volgende lijn open. Zo reis je via zeven lijnen naar HAVO wiskunde B.</span></li>
+      <li><span class="mono">F</span><span><b>Treinrit</b>Weinig tijd? Kies een treinrit van 5 tot 20 minuten en de app kiest zelf wat je moet oefenen.</span></li>
     </ol></div>
     <div class="ex"><div class="no">LIJN 0</div><h3>${LINE0.title}</h3>${LINE0.intro}</div>
     <div class="row"><button class="btn" data-a="welcomed">Naar de netkaart →</button></div>`;
@@ -970,12 +2242,13 @@ practice() {
   const q = S.q, cs = byId(S.cur);
   const close = `<button class="x" data-a="stop" aria-label="Stoppen">×</button>`;
   let top;
-  if (S.mode === 'rit') top = sign(cs.name, `treinrit · ${S.correct}/${S.count} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`) + `<div class="progress"><i style="width:${ss(S.cur).m}%"></i></div>`;
+  if (S.mode === 'rit') top = sign(cs.name, `treinrit · ${S.correct}/${S.count} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
   else if (S.mode === 'sprint') top = sign('Sprint', `${S.correct} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`) + `<div class="progress"><i id="sprintbar" style="width:100%"></i></div>`;
-  else if (S.mode === 'boss') top = sign('Centraal', `eindbaas · vraag ${S.count + 1} van 8`, close, `<span class="num">${S.correct} goed</span>`) + `<div class="progress"><i style="width:${S.count / 8 * 100}%"></i></div>`;
-  else top = sign(cs.name, `station ${CODE[S.cur]} · ${ss(S.cur).m}%`, close, `<span class="num">+${S.xp} XP</span>`) + `<div class="progress"><i style="width:${ss(S.cur).m}%"></i></div>`;
+  else if (S.mode === 'boss') top = sign(LINES[S.line].boss.name, `eindbaas · vraag ${S.count + 1} van 8`, close, `<span class="num">${S.correct} goed</span>`, S.line) + prog(S.count / 8 * 100, S.line);
+  else top = sign(cs.name, `station ${CODE[S.cur]} · ${ss(S.cur).m}%`, close, `<span class="num">+${S.xp} XP</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
   if (S.levelUp) return top + levelUpView();
   if (q.kind === 'mc') return top + mcView(q);
+  if (q.kind === 'choice') return top + choiceView(q);
   const ansCls = S.phase === 'done' ? (S.lastOk ? 'ok' : 'bad') : (S.flash || '');
   const tip = q.tip || cs.tip;
   return top + `
@@ -1007,7 +2280,8 @@ summary() {
       <div><span>Verdiend</span><span class="dots"></span><b>+${r.xp} XP</b></div>
       <div><span>Reeks</span><span class="dots"></span><b>${streakNow()} ${streakNow() === 1 ? 'dag' : 'dagen'}</b></div>
     </div>
-    <div class="row"><button class="btn" data-a="home">Terug naar de kaart</button></div>`;
+    ${r.next !== null && r.next !== undefined ? `<div class="row"><button class="btn" data-a="line" data-arg="${r.next}">Naar Lijn ${r.next} · ${LINES[r.next].name} →</button></div>` : ''}
+    <div class="row"><button class="btn ${r.next != null ? 'line' : ''}" data-a="home">Terug naar de kaart</button></div>`;
 },
 explain() {
   const s = byId(VIEW.id);
@@ -1021,7 +2295,7 @@ explain() {
 notes() {
   return sign('Notitieboek', 'jouw uitleg per station') + `
     <p style="margin-top:18px" class="muted">Hier bewaar je je eigen uitleg. Later wordt dit je lesmateriaal.</p>
-    ${LEARN.map(s => `<div class="ex"><div class="no">STATION ${CODE[s.id]}</div><h3>${s.name}</h3><p class="muted">${s.explain}</p>
+    ${LEARN.filter(s => lineOpen(s.line)).map(s => `<div class="ex"><div class="no">STATION ${CODE[s.id]}</div><h3>${s.name}</h3><p class="muted">${s.explain}</p>
       <textarea data-note="${s.id}" placeholder="${ss(s.id).m >= 80 ? 'Schrijf hier je uitleg…' : 'Je kunt al schrijven. De 30 XP krijg je als je het station voor 80% beheerst.'}">${st.notes[s.id] || ''}</textarea>
       <div class="row"><button class="btn line" data-a="saveNote" data-arg="${s.id}">Opslaan</button></div></div>`).join('')}`;
 },
@@ -1053,8 +2327,17 @@ function feedbackView() {
     <div class="row"><button class="btn" data-a="retry">Opnieuw</button><button class="btn line" data-a="showSol">Uitwerking</button></div></div>`;
   if (S.lastOk) return `<div class="fb good"><h3>${S.praise}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>
     ${S.showSol ? solHtml : ''}<div class="row">${S.showSol ? '' : '<button class="btn line" data-a="toggleSol">Uitwerking</button>'}<button class="btn" data-a="next">Volgende →</button></div></div>`;
-  return `<div class="fb bad"><h3>Het antwoord is ${frF(q.ans)}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}${solHtml}
+  return `<div class="fb bad"><h3>Het antwoord is ${ansHTML(q)}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}${solHtml}
     <p class="xp" style="margin-top:10px">Deze vraag komt later terug.</p><div class="row"><button class="btn" data-a="next">Volgende →</button></div></div>`;
+}
+const toolsHTML = () => `<div class="tools"><button data-a="hint" ${S.hints.length >= 3 ? 'disabled' : ''}>Hint ${S.hints.length}/3</button><button data-a="sheet">Uitleg</button><button data-a="pad">Kladblok</button></div>`;
+function choiceView(q) {
+  const done = S.phase === 'done';
+  const sol = `<div class="sol">${q.sol.map(x => `<div>${x.eq}${x.why ? `<span class="why">${x.why}</span>` : ''}</div>`).join('')}</div>`;
+  return `<div class="qa"><div class="lbl">${q.label || 'Kies het goede antwoord'}</div><div class="q ${q.txt ? 'txt' : ''}">${q.html}</div></div>
+    ${S.hints.map((h, i) => `<div class="hint"><span class="mono">HINT ${i + 1}</span><span>${h}</span></div>`).join('')}
+    <div class="mc choice">${q.options.map((o, i) => `<button data-a="choice" data-arg="${i}" class="${done && i === q.correct ? 'right' : ''} ${done && i === S.mcPick && i !== q.correct ? 'wrong' : ''}" ${done ? 'disabled' : ''}><span class="mono">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}</div>
+    ${done ? `<div class="fb ${S.lastOk ? 'good' : 'bad'}"><h3>${S.lastOk ? S.praise : `Het goede antwoord is ${'ABCD'[q.correct]}`}</h3>${S.lastOk ? `<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>` : ''}${sol}<div class="row"><button class="btn" data-a="next">Volgende →</button></div></div>` : toolsHTML()}`;
 }
 function mcView(q) {
   const done = S.phase === 'done';
@@ -1067,7 +2350,7 @@ function mcView(q) {
 /* ============ Sessies ============ */
 function newSession(mode, extra = {}) { S = Object.assign({ mode, count: 0, correct: 0, xp: 0, touched: new Set(), prompted: false }, extra); nextQ(); go({ name: 'practice' }); startTimer(); }
 function chooseStation() {
-  const opts = LEARN.filter((s, i) => unlocked(i));
+  const opts = LEARN.filter(s => unlocked(s));
   const w = opts.map(s => { const x = ss(s.id); return (100 - x.m) + (needsReview(s.id) ? 60 : 0) + 15; });
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < opts.length; i++) { r -= w[i]; if (r <= 0) return opts[i].id; }
@@ -1078,11 +2361,11 @@ function nextQ() {
   if (S.mode === 'station') id = S.station;
   else if (S.mode === 'rit') id = chooseStation();
   else if (S.mode === 'sprint') id = pick(['neg', 'volg', 'macht']);
-  else id = LEARN[S.count % LEARN.length].id;
+  else { const L = LINES[S.line].learn; id = L[S.count % L.length].id; }
   S.cur = id;
   const s = byId(id), m = ss(id).m;
   const lv = S.mode === 'boss' ? 3 : S.mode === 'sprint' ? 1 : lvlOf(m);
-  const useMc = S.mode !== 'sprint' && S.mode !== 'boss' && s.mc && m >= 25 && Math.random() < .17;
+  const useMc = S.mode !== 'sprint' && s.mc && S.mode !== 'boss' && s.mc && m >= 25 && Math.random() < .17;
   S.q = useMc ? Object.assign({ kind: 'mc' }, s.mc()) : s.gen(lv);
   S.levelUp = null;
   if ((S.mode === 'station' || S.mode === 'rit') && s.levels && lv > (ss(id).lvSeen || 1) && s.levels[lv]) S.levelUp = { id, lv };
@@ -1098,18 +2381,16 @@ function finishQ(ok) {
 }
 function submit() {
   if (S.phase !== 'ask' || !S.input) return;
-  const x = parseAns(S.input);
-  if (!x) { toast('Typ een getal, zoals −3, 2,5 of 3/4'); return; }
-  const q = S.q;
-  const res = q.check ? q.check(S.input, x) : { ok: x.eq(q.ans) };
+  const q = S.q, res = judge(q, S.input);
+  if (!res) { toast('Typ een getal, zoals −3, 2,5 of 3/4'); return; }
   if (S.mode === 'sprint') {
-    if (res.ok) { S.correct++; S.xp += 2; st.xp += 2; } else toast(`Dat was ${frF(q.ans)}`);
+    if (res.ok) { S.correct++; S.xp += 2; st.xp += 2; } else toast(`Dat was ${ansHTML(q)}`);
     S.count++; nextQ(); render(); return;
   }
   if (res.ok) { S.msg = res.msg || ''; finishQ(true); }
   else if (res.soft) { toast(res.msg); return; }
   else {
-    S.msg = res.msg || q.diag(x) || '';
+    S.msg = res.msg || '';
     S.attempts++;
     if (S.attempts === 1) { S.phase = 'wrong1'; S.flash = 'bad'; }
     else finishQ(false);
@@ -1134,8 +2415,9 @@ function endSession() {
     const rec = s.correct > st.best.sprint; if (rec) st.best.sprint = s.correct; if (s.correct) touchStreak();
     res = { title: 'Sprint afgelopen', sub: '60 seconden', big: s.correct, msg: rec ? 'Nieuw record.' : `Je record staat op ${st.best.sprint}.`, n: s.count, ok: s.correct, xp: s.xp };
   } else if (s.mode === 'boss') {
-    const won = s.correct >= 6; if (won && !st.bossWon) { st.bossWon = true; addXP(200); }
-    res = { title: won ? 'Eindbaas verslagen' : 'Nog niet verslagen', sub: 'centraal', big: `${s.correct}/8`, msg: won ? 'Lijn 0 is klaar. Je basis staat, op naar Lijn 1.' : 'Oefen de stations met een lage score of de melding herhalen, en probeer het daarna opnieuw.', n: s.count, ok: s.correct, xp: s.xp };
+    const n = s.line, won = s.correct >= 6, first = won && !st.boss[n]; if (first) { st.boss[n] = true; addXP(200); }
+    res = { title: won ? 'Eindbaas verslagen' : 'Nog niet verslagen', sub: LINES[n].boss.name.toLowerCase(), big: `${s.correct}/8`,
+      msg: won ? (n < 6 ? `Lijn ${n} is klaar.${first ? ` <b>Lijn ${n + 1} · ${LINES[n + 1].name}</b> is nu open.` : ''}` : 'Je hebt alle lijnen gehaald. Eindbestemming bereikt: HAVO wiskunde B.') : 'Oefen de stations met een lage score of de melding herhalen, en probeer het daarna opnieuw.', n: s.count, ok: s.correct, xp: s.xp, next: won && n < 6 ? n + 1 : null };
   } else {
     if (s.mode === 'rit' && s.count >= 3) addXP(s.mins ? s.mins * 3 : 10);
     res = { title: s.mode === 'rit' ? 'Eindstation' : 'Sessie klaar', sub: s.mode === 'rit' ? 'u bent gearriveerd' : '', msg: s.count ? `${s.correct} van de ${s.count} goed. ${s.correct / Math.max(1, s.count) >= .8 ? 'Sterk gedaan.' : 'Van elke fout leer je iets.'}` : 'Volgende keer een paar vragen meer?', n: s.count, ok: s.correct, xp: s.xp };
@@ -1168,14 +2450,17 @@ cv.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = p
 const ACT = {
   home() { clearInterval(timerId); S = null; document.getElementById('sheet').hidden = true; go({ name: 'home' }); },
   open(id) {
-    const i = STATIONS.findIndex(s => s.id === id);
-    if (!unlocked(i)) {
-      if (STATIONS[i].boss) { toast('Haal eerst minstens 60% op alle zes stations'); return; }
-      if (VIEW.confirm === id) { ss(id).open = true; save(); go({ name: 'station', id }); return; }
-      VIEW.confirm = id; toast('Dit station is nog gesloten. Tik nog een keer om het toch te openen.'); return;
+    const s = byId(id);
+    if (!lineOpen(s.line)) { toast(`Lijn ${s.line} gaat open als je de eindbaas van Lijn ${s.line - 1} verslaat`); return; }
+    if (!unlocked(s)) {
+      if (s.boss) { toast('Haal eerst minstens 60% op alle stations van deze lijn'); return; }
+      if (VIEW.confirm !== id) { VIEW.confirm = id; toast('Dit station is nog gesloten. Tik nog een keer om het toch te openen.'); return; }
+      ss(id).open = true; save();
     }
-    go({ name: 'station', id, tab: STATIONS[i].boss || ss(id).seen ? 'uitleg' : 'overzicht' });
+    go({ name: 'station', id, tab: s.boss || ss(id).seen ? 'uitleg' : 'overzicht' });
   },
+  line(n) { go({ name: 'line', n: +n }); },
+  choice(i) { if (S.phase === 'done') return; i = +i; S.mcPick = i; finishQ(i === S.q.correct); render(); },
   tab(t) { if (VIEW.tab === 'overzicht') { ss(VIEW.id).seen = true; save(); } go({ name: 'station', id: VIEW.id, tab: t, step: 0, ex: 0 }); },
   exPick(k) { go({ name: 'station', id: VIEW.id, tab: 'voorbeeld', ex: +k, step: 0 }); },
   welcomed() { st.welcomed = true; save(); go({ name: 'home' }); },
@@ -1188,7 +2473,7 @@ const ACT = {
   ritpick() { go({ name: 'ritpick' }); },
   rit(m) { m = +m; newSession('rit', { mins: m, end: m ? Date.now() + m * 60000 : 0 }); },
   sprint() { newSession('sprint', { end: Date.now() + 60000 }); },
-  boss() { newSession('boss'); },
+  boss(n) { newSession('boss', { line: +n }); },
   notes() { go({ name: 'notes' }); },
   key(k) {
     if (!S || S.phase !== 'ask') return;
@@ -1223,7 +2508,7 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-a]'
 document.addEventListener('keydown', e => {
   if (VIEW.name !== 'practice' || !S || e.target.tagName === 'TEXTAREA') return;
   if (S.levelUp) { if (e.key === 'Enter') ACT.lvOk(); return; }
-  if (S.phase === 'ask' && S.q.kind !== 'mc') {
+  if (S.phase === 'ask' && S.q.kind !== 'mc' && S.q.kind !== 'choice') {
     if (/^[0-9]$/.test(e.key)) ACT.key(e.key);
     else if (e.key === '-') ACT.key('−');
     else if (e.key === '/') { e.preventDefault(); ACT.key('/'); }
