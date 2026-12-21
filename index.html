@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Wiskunde Lijn">
 <style>
 :root{
-  --paper:#F4F1EA; --surface:#FBF9F4; --rule:#D9D3C7; --ink:#161514; --ink2:#5E5A54; --ink3:#A39D93;
+  --paper:#F4F1EA; --surface:#FBF9F4; --rule:#D9D3C7; --ink:#161514; --ink2:#5E5A54; --ink3:#6E6961; --ink4:#A39D93; --l0t:#B8261C; --okt:#007A33;
   --l0:#EE352E; --l1:#FF6319; --l2:#00933C; --l3:#0039A6; --l4:#D6006F; --l5:#FCCC0A; --l6:#00A3A1;
   --ok:#00933C; --bad:#EE352E;
   --sans:"Helvetica Neue",Helvetica,"Archivo",Arial,sans-serif;
@@ -33,11 +33,22 @@ hr,.rule{border:0;border-top:1px solid var(--ink);margin:0}
 .rule.thin{border-color:var(--rule)}
 .bullet{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--l0);color:#fff;font-weight:700;font-size:14px;flex:none;font-family:var(--sans)}
 .bullet.sm{width:20px;height:20px;font-size:11px}
-.b1{background:var(--l1)}.b2{background:var(--l2)}.b3{background:var(--l3)}.b4{background:var(--l4)}.b5{background:var(--l5);color:var(--ink)}.b6{background:var(--l6)}
+.b1{background:var(--l1);color:var(--ink)}.b2{background:var(--l2)}.b3{background:var(--l3)}.b4{background:var(--l4)}.b5{background:var(--l5);color:var(--ink)}.b6{background:var(--l6);color:var(--ink)}
 
+/* ---- details ---- */
+h1,h2,h3{text-wrap:balance}
+p,li,dd{text-wrap:pretty}
+::selection{background:#FCCC0A;color:#161514}
+textarea{caret-color:var(--l0t)}
+:focus-visible{outline:3px solid var(--l0t);outline-offset:2px}
+.sign :focus-visible,.band:focus-visible,.btn:focus-visible,.pad .ok:focus-visible{outline-color:#FCCC0A}
+.map .stn:focus{outline:none}
+.map .stn:focus-visible .hit{fill:#FCCC0A55}
+.num,.timer,.mono,.big-num,.ans{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* ---- omslag ---- */
 .cover{position:relative;padding:28px 0 18px;border-bottom:1px solid var(--ink)}
-.cover::after{content:"";position:absolute;top:0;bottom:0;left:68%;border-left:1px solid var(--ink)}
+.cover::after{content:"";position:absolute;top:0;bottom:58px;left:68%;border-left:1px solid var(--ink)}
 .cover h1{font-size:46px;line-height:.95;font-weight:700;letter-spacing:-.035em;max-width:66%}
 .cover .meta{position:absolute;top:30px;left:calc(68% + 12px);right:0}
 .cover .meta b{display:block;font-size:13px;font-weight:700}
@@ -78,7 +89,9 @@ hr,.rule{border:0;border-top:1px solid var(--ink);margin:0}
 
 /* ---- stationsbord ---- */
 .sign{display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;margin:0 -20px;padding:14px 20px;position:sticky;top:0;z-index:5}
-.sign .x{font-size:22px;width:28px;line-height:1}
+.sign .x{display:grid;place-items:center;width:44px;height:44px;margin:-10px 0 -10px -12px;flex:none}
+.sign .x svg,.ico{width:22px;height:22px;display:block}
+.ico-s{width:18px;height:18px;display:inline-block;vertical-align:-3px;margin-left:6px}
 .sign h1{flex:1;font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
 .sign h1 small{display:block;font-family:var(--mono);font-weight:400;font-size:11px;color:#bdb7ad;letter-spacing:.03em;margin-top:2px}
 .sign .num{font-family:var(--mono);font-size:13px}
@@ -89,16 +102,17 @@ hr,.rule{border:0;border-top:1px solid var(--ink);margin:0}
 .tabs button{padding:10px 0;font-weight:600;font-size:15px;white-space:nowrap;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--ink);border-color:var(--l0)}
 .ex{padding:22px 0;border-bottom:1px solid var(--rule)}
-.ex .no{font-family:var(--mono);font-size:12px;color:var(--l0);margin-bottom:6px}
+.ex .meta{font-size:15px;color:var(--ink2);margin:-2px 0 8px}
+.code{font-family:var(--mono);font-size:12px;color:var(--ink2);font-weight:400;margin-left:6px}
 .ex h3{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px;line-height:1.15}
 .ex p{margin:8px 0}
 .ex ul,.ex ol{margin:8px 0;padding-left:20px}
 .ex li{margin:3px 0}
-.ex .m{font-size:21px;border-left:4px solid var(--l0);padding:6px 0 6px 14px;margin:12px 0;background:none}
+.ex .m{font-size:21px;background:var(--surface);border:1px solid var(--rule);padding:10px 14px;margin:12px 0}
 .ex .m small{color:var(--ink2)}
 .steps{counter-reset:s;margin-top:8px}
 .stp{display:grid;grid-template-columns:28px 1fr;gap:2px 8px;padding:12px 0;border-top:1px solid var(--rule);font-size:20px;animation:fade .2s}
-.stp::before{counter-increment:s;content:counter(s);font-family:var(--mono);font-size:12px;color:var(--l0);padding-top:6px}
+.stp::before{counter-increment:s;content:counter(s);font-family:var(--mono);font-size:12px;color:var(--l0t);padding-top:6px}
 .stp .why{grid-column:2;font-size:14px;color:var(--ink2)}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .exq{font-size:28px;font-weight:700;letter-spacing:-.01em;padding:20px 0 12px}
@@ -108,7 +122,7 @@ hr,.rule{border:0;border-top:1px solid var(--ink);margin:0}
 .fr>span:first-child{border-bottom:2px solid currentColor;padding:0 4px 2px}
 .fr>span:last-child{padding:2px 4px 0}
 sup{font-size:.62em;vertical-align:.75em;line-height:0}
-sup.q{color:var(--l0);font-weight:700}
+sup.q{color:var(--l0t);font-weight:700}
 .sq{white-space:nowrap}.sq>span{border-top:2px solid currentColor;padding:0 3px;margin-left:1px}
 i.v{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.08em}
 .f{font-size:1.15em;margin:10px 0}
@@ -118,34 +132,34 @@ i.v{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.08
 .lead{font-size:20px;line-height:1.4;padding:20px 0 4px;letter-spacing:-.01em}
 .goals{margin:8px 0;padding:0;list-style:none;counter-reset:g}
 .goals li{display:grid;grid-template-columns:28px 1fr;padding:7px 0;border-bottom:1px solid var(--rule)}
-.goals li::before{counter-increment:g;content:counter(g);font-family:var(--mono);font-size:12px;color:var(--l0);padding-top:3px}
+.goals li::before{counter-increment:g;content:counter(g);font-family:var(--mono);font-size:12px;color:var(--l0t);padding-top:3px}
 .words{display:grid;grid-template-columns:auto 1fr;gap:0 16px;margin-top:8px}
 .words dt,.words dd{margin:0;padding:8px 0;border-bottom:1px solid var(--rule)}
 .words dt{font-weight:700}
 .mist{padding:12px 0;border-bottom:1px solid var(--rule)}
 .mist div{display:grid;grid-template-columns:52px 1fr;align-items:baseline;font-size:18px;padding:2px 0}
 .mist .mono{font-size:11px}
-.mist .f-bad .mono{color:var(--bad)}.mist .f-bad span:last-child{text-decoration:line-through;text-decoration-color:var(--bad);color:var(--ink2)}
-.mist .f-good .mono{color:var(--ok)}
+.mist .f-bad .mono{color:var(--l0t)}.mist .f-bad span:last-child{text-decoration:line-through;text-decoration-color:var(--bad);color:var(--ink2)}
+.mist .f-good .mono{color:var(--okt)}
 .mist p{margin:4px 0 0 52px;font-size:14px;color:var(--ink2)}
 .cheat{border:1.5px solid var(--ink);padding:4px 16px 8px;margin-top:10px;background:var(--surface)}
 .cheat ul,.cheat ol{padding-left:18px}
 .seg{display:flex;gap:0;margin-top:16px;border:1px solid var(--ink);width:max-content}
-.seg button{padding:7px 16px;font-family:var(--mono);font-size:13px}
+.seg button{padding:7px 16px;min-height:44px;min-width:44px;font-family:var(--mono);font-size:13px}
 .seg button+button{border-left:1px solid var(--ink)}
 .seg button.on{background:var(--ink);color:#fff}
 .howto{margin:8px 0;padding:0;list-style:none}
 .howto li{display:grid;grid-template-columns:36px 1fr;gap:4px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .howto li b{display:block}
 .newlvl{border-top:6px solid var(--l0);margin-top:22px;padding-top:14px}
-.linkish{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px;margin-top:14px;display:inline-block}
+.linkish{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:15px;margin-top:8px;display:inline-flex;align-items:center;min-height:44px}
 #sheet{position:fixed;inset:0;background:#16151466;z-index:55;display:flex;align-items:flex-end}
 #sheet[hidden]{display:none}
 #sheet .in{background:var(--paper);width:100%;max-width:520px;margin:0 auto;max-height:85vh;overflow:auto;padding:0 20px calc(24px + env(safe-area-inset-bottom))}
 #sheet .in .sign{margin:0 -20px}
 
 .b0{background:var(--l0)}
-.qbox{display:inline-grid;place-items:center;min-width:1.4em;height:1.25em;padding:0 4px;border:2px solid var(--l0);color:var(--l0);font-weight:700;line-height:1;vertical-align:-.12em;margin:0 2px}
+.qbox{display:inline-grid;place-items:center;min-width:1.4em;height:1.25em;padding:0 4px;border:2px solid var(--l0);color:var(--l0t);font-weight:700;line-height:1;vertical-align:-.12em;margin:0 2px}
 .tbl{border-collapse:collapse;margin:4px 0;font-size:22px}
 .tbl td{border:1px solid var(--ink);padding:6px 14px;text-align:center}
 .tbl tr td:first-child{background:var(--surface);font-weight:700}
@@ -154,27 +168,27 @@ svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
 .qa .q .f{font-size:.8em}
 /* ---- oefenen ---- */
 .qa{padding:26px 0 8px}
-.qa .lbl{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink2);margin-bottom:12px}
+.qa .lbl{font-size:16px;color:var(--ink2);margin-bottom:10px}
 .qa .q{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.35}
 .qa .q.txt{font-size:19px;font-weight:400;letter-spacing:0;line-height:1.5}
 .qa .q.txt .f{font-weight:700;font-size:24px}
 .qa .tip{font-size:13px;color:var(--ink2);margin-top:10px}
 .ans{display:flex;align-items:center;min-height:62px;margin-top:18px;padding:0 14px;border:2px solid var(--ink);background:var(--surface);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
-.ans.empty::after{content:"Jouw antwoord";font-size:15px;font-weight:400;color:var(--ink3)}
+.ans.empty::after{content:"Jouw antwoord";font-size:16px;font-weight:400;color:var(--ink3)}
 .ans.ok{border-color:var(--ok)}.ans.bad{border-color:var(--bad)}
 .tools{display:flex;gap:0;margin-top:12px;border:1px solid var(--rule)}
-.tools button{flex:1;padding:11px;font-size:14px;font-weight:600;text-align:center}
+.tools button{flex:1;padding:12px 8px;min-height:44px;font-size:14px;font-weight:600;text-align:center}
 .tools button+button{border-left:1px solid var(--rule)}
 .tools button:disabled{color:var(--ink3)}
 .hint{display:grid;grid-template-columns:52px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px;animation:fade .2s}
-.hint .mono{color:var(--l0);padding-top:2px}
+.hint .hl{color:var(--l0t);font-weight:700;font-size:14px;padding-top:1px}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:14px}
 .pad button{background:var(--surface);padding:15px 0;font-size:23px;font-weight:600;text-align:center}
 .pad button:active{background:var(--rule)}
 .pad .op{font-family:var(--mono);font-size:20px;color:var(--ink2)}
 .pad .ok{background:var(--ink);color:#fff;font-size:18px;font-weight:700}
-.fb{border-left:6px solid var(--ink);padding:4px 0 4px 16px;margin-top:20px;animation:fade .2s}
-.fb.good{border-color:var(--ok)}.fb.bad{border-color:var(--bad)}.fb.meh{border-color:var(--l5)}
+.fb{border:2px solid var(--ink);background:var(--surface);padding:14px 16px 16px;margin-top:20px;animation:fade .2s}
+.fb.good{border-color:var(--ok);background:#EAF4EC}.fb.bad{border-color:var(--bad);background:#FBEDEA}.fb.meh{border-color:#C9A200;background:#FBF4D9}
 .fb h3{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
 .fb p{margin:6px 0}
 .fb .xp{font-family:var(--mono);font-size:13px;color:var(--ink2)}
@@ -182,11 +196,11 @@ svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
 .sol>div{padding:8px 0;border-bottom:1px solid var(--rule);font-size:19px}
 .sol>div .why{display:block;font-size:13px;color:var(--ink2)}
 .mc{margin-top:8px;border-top:1px solid var(--ink)}
-.mc button{display:grid;grid-template-columns:28px 1fr;width:100%;align-items:center;padding:13px 0 13px 10px;border-bottom:1px solid var(--rule);font-size:20px;border-left:6px solid transparent}
+.mc button{display:grid;grid-template-columns:28px 1fr;width:100%;align-items:center;padding:13px 10px;border-bottom:1px solid var(--rule);font-size:20px;min-height:52px}
 .mc button .mono{color:var(--ink2)}
 .mc .first{color:var(--ink2)}
-.mc button.right{border-left-color:var(--ok);background:#00933C12}
-.mc button.wrong{border-left-color:var(--bad);background:#EE352E12}
+.mc button.right{box-shadow:inset 0 0 0 2px var(--ok);background:#EAF4EC}
+.mc button.wrong{box-shadow:inset 0 0 0 2px var(--bad);background:#FBEDEA}
 
 /* ---- vertrekstaat ---- */
 .board{margin-top:18px;border-top:1px solid var(--ink)}
@@ -222,7 +236,7 @@ textarea{width:100%;min-height:150px;background:var(--surface);color:var(--ink);
   <canvas id="cv"></canvas>
 </div>
 <div id="sheet" hidden><div class="in" id="sheetIn"></div></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script id="core">
 /* ============ Rekenkern ============ */
@@ -2035,6 +2049,16 @@ const RANKS = [['Reiziger', 0], ['Conducteur', 300], ['Machinist', 1000], ['Stat
 function rankInfo() { let i = 0; RANKS.forEach((r, j) => { if (st.xp >= r[1]) i = j; }); const cur = RANKS[i], nx = RANKS[i + 1]; return { name: cur[0], next: nx, pct: nx ? Math.round((st.xp - cur[1]) / (nx[1] - cur[1]) * 100) : 100 }; }
 function addXP(n) { const before = rankInfo().name; st.xp += n; if (S) S.xp += n; const after = rankInfo().name; if (after !== before) setTimeout(() => toast(`Promotie: je bent nu ${after}`), 900); save(); }
 
+/* ============ Iconen ============ */
+const svgI = (d, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  back: svgI('<path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/>'),
+  close: svgI('<path d="M6 6l12 12"/><path d="M18 6L6 18"/>'),
+  arrow: svgI('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'),
+  arrowS: svgI('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>', 'ico-s'),
+  del: svgI('<path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5"/><path d="M17.5 9.5l-5 5"/>'),
+};
+const KEYLABEL = { '⌫': 'Wis laatste teken', '/': 'Breukstreep', '−': 'Min', ',': 'Komma', 'C': 'Alles wissen', 'OK': 'Controleer antwoord' };
 /* ============ Lijnen ============ */
 const LINES = [
   { n: 0, name: 'Basis', sub: 'de brug van VMBO naar HAVO 4', col: '#EE352E', intro: LINE0.intro },
@@ -2072,8 +2096,8 @@ function render() { app.innerHTML = VIEWS[VIEW.name](); }
 let toastT;
 function toast(msg) { const t = document.getElementById('toast'); t.innerHTML = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 const PRAISE = ['Goed.', 'Klopt.', 'Precies.', 'Helemaal goed.', 'Netjes.', 'Juist.'];
-const sign = (title, sub, left = `<button class="x" data-a="home" aria-label="Terug">←</button>`, right = '', n = 0) =>
-  `<header class="sign">${left}<span class="bullet b${n}">${n}</span><h1>${title}${sub ? `<small>${sub}</small>` : ''}</h1>${right}</header>`;
+const sign = (title, sub, left = `<button class="x" data-a="home" aria-label="Terug">${ICON.back}</button>`, right = '', n = 0) =>
+  `<header class="sign">${left}<span class="bullet b${n}" aria-hidden="true">${n}</span><h1>${title}${sub ? `<small>${sub}</small>` : ''}</h1>${right}</header>`;
 const prog = (m, n = 0) => `<div class="progress"><i style="width:${m}%;background:${LINES[n].col}"></i></div>`;
 const MONO = 'font-family="IBM Plex Mono, ui-monospace, monospace"';
 const svgBullet = (x, y, n, r = 11) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${LINES[n].col}"/><text x="${x}" y="${y + .5}" fill="${n === 5 ? '#161514' : '#fff'}" font-size="${r * 1.1}" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text>`;
@@ -2102,20 +2126,20 @@ function netSVG() {
     lines += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>`;
     L.learn.forEach((s, i) => {
       const [x, y] = along(pts, (i + 1) / (L.learn.length + 1)), m = ss(s.id).m, u = unlocked(s);
-      dots += m >= 80 ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#161514" stroke="#FBF9F4" stroke-width="1.5"/>` : u ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#FBF9F4" stroke="#161514" stroke-width="2.5"/>` : `<circle cx="${x}" cy="${y}" r="3.5" fill="#FBF9F4" stroke="${open ? '#161514' : '#A39D93'}" stroke-width="1.5"/>`;
+      dots += m >= 80 ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#161514" stroke="#FBF9F4" stroke-width="1.5"/>` : u ? `<circle cx="${x}" cy="${y}" r="5.5" fill="#FBF9F4" stroke="#161514" stroke-width="2.5"/>` : `<circle cx="${x}" cy="${y}" r="3.5" fill="#FBF9F4" stroke="${open ? '#161514' : '#6E6961'}" stroke-width="1.5"/>`;
     });
     const [ex, ey] = pts[pts.length - 1];
-    dots += `<g class="stn" data-a="open" data-arg="${L.boss.id}"><circle cx="${ex}" cy="${ey}" r="16" fill="transparent"/><circle cx="${ex}" cy="${ey}" r="10" fill="${lineDone(L.n) ? '#161514' : '#FBF9F4'}" stroke="#161514" stroke-width="3.5"/></g>`;
+    dots += `<g class="stn" data-a="open" data-arg="${L.boss.id}" role="button" tabindex="0" aria-label="Eindbaas ${L.boss.name}"><circle cx="${ex}" cy="${ey}" r="16" fill="transparent"/><circle cx="${ex}" cy="${ey}" r="10" fill="${lineDone(L.n) ? '#161514' : '#FBF9F4'}" stroke="#161514" stroke-width="3.5"/></g>`;
     const [lx, ly, an] = LABEL[L.n], bx = an === 'start' ? lx + 11 : an === 'end' ? lx - 11 : lx - 70, tx = an === 'start' ? lx + 28 : an === 'end' ? lx - 28 : lx - 54;
     const tan = an === 'middle' ? 'start' : an, status = !open ? 'gesloten' : lineDone(L.n) ? 'voltooid' : `${mastered(L)}/${L.learn.length} beheerst`;
     const w = 190, hx = an === 'start' ? lx - 6 : an === 'end' ? lx - w + 6 : lx - 84;
-    labels += `<g class="stn" data-a="line" data-arg="${L.n}"><rect class="hit" x="${hx}" y="${ly - 22}" width="${w}" height="40" fill="transparent"/>${svgBullet(bx, ly - 5, L.n)}
-      <text x="${tx}" y="${ly - 1}" text-anchor="${tan}" font-size="15" font-weight="700" fill="${open ? '#161514' : '#A39D93'}">${L.name}</text>
+    labels += `<g class="stn" data-a="line" data-arg="${L.n}" role="button" tabindex="0" aria-label="Lijn ${L.n}, ${L.name}, ${status}"><rect class="hit" x="${hx}" y="${ly - 22}" width="${w}" height="40" fill="transparent"/>${svgBullet(bx, ly - 5, L.n)}
+      <text x="${tx}" y="${ly - 1}" text-anchor="${tan}" font-size="15" font-weight="700" fill="${open ? '#161514' : '#6E6961'}">${L.name}</text>
       <text x="${tx}" y="${ly + 12}" text-anchor="${tan}" ${MONO} font-size="10" fill="#5E5A54">${status}</text></g>`;
   });
   return `<svg viewBox="0 0 360 880" role="img" aria-label="Netkaart van alle lijnen">${lines}${dots}${labels}
     <text x="58" y="48" ${MONO} font-size="10" fill="#5E5A54">VERTREK  VMBO</text>
-    <text x="298" y="855" text-anchor="end" font-size="15" font-weight="700" fill="${lineDone(6) ? '#161514' : '#A39D93'}">HAVO wiskunde B</text>
+    <text x="298" y="855" text-anchor="end" font-size="15" font-weight="700" fill="${lineDone(6) ? '#161514' : '#6E6961'}">HAVO wiskunde B</text>
     <text x="298" y="868" text-anchor="end" ${MONO} font-size="10" fill="#5E5A54">eindbestemming</text></svg>`;
 }
 
@@ -2128,9 +2152,9 @@ function lineSVG(n) {
       : done ? `<circle cx="${x}" cy="${y}" r="7.5" fill="#161514" stroke="#FBF9F4" stroke-width="2"/>`
       : u ? `<circle cx="${x}" cy="${y}" r="7.5" fill="#FBF9F4" stroke="#161514" stroke-width="3"/>` : `<circle cx="${x}" cy="${y}" r="5" fill="#FBF9F4" stroke="#A39D93" stroke-width="2"/>`;
     const status = !u ? 'gesloten' : s.boss ? (done ? 'verslagen' : n < 6 ? `eindbaas · overstap naar lijn ${n + 1}` : 'eindbaas · eindbestemming') : rev ? 'herhalen' : `${m}%${done ? ' · beheerst' : ''}`;
-    return `<g class="stn" data-a="open" data-arg="${s.id}"><rect class="hit" x="${x - 20}" y="${y - 24}" width="${360 - x + 20}" height="48" fill="transparent"/>${marker}
-      <text x="${x + 24}" y="${y - 2}" font-size="15.5" font-weight="700" fill="${u ? '#161514' : '#A39D93'}" letter-spacing="-.2">${s.name}</text>
-      <text x="${x + 24}" y="${y + 13}" ${MONO} font-size="10.5" fill="${rev && u ? '#EE352E' : '#5E5A54'}">${CODE[s.id]}  ${status}</text></g>`;
+    return `<g class="stn" data-a="open" data-arg="${s.id}" role="button" tabindex="0" aria-label="${s.name}, station ${CODE[s.id]}, ${status}"><rect class="hit" x="${x - 20}" y="${y - 24}" width="${360 - x + 20}" height="48" fill="transparent"/>${marker}
+      <text x="${x + 24}" y="${y - 2}" font-size="15.5" font-weight="700" fill="${u ? '#161514' : '#6E6961'}" letter-spacing="-.2">${s.name}</text>
+      <text x="${x + 24}" y="${y + 13}" ${MONO} font-size="10.5" fill="${rev && u ? '#B8261C' : '#5E5A54'}">${CODE[s.id]}  ${status}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 360 ${H}" role="img" aria-label="Kaart van lijn ${n}">
     <line x1="${x}" y1="14" x2="${x}" y2="${y0 + (all.length - 1) * gap}" stroke="${col}" stroke-width="10" stroke-linecap="round"/>
@@ -2155,7 +2179,7 @@ home() {
     <span class="mono muted">${r.next ? `nog ${r.next[1] - st.xp} XP tot ${r.next[0].toLowerCase()}` : 'hoogste rang'}</span>
     <span class="num">${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij${tickets ? ' · 1 kaartje' : ''}</span>
   </section>
-  <button class="band" data-a="ritpick"><span class="bullet b${cur.n}">${cur.n}</span><span class="t">Start treinrit<small>De app kiest wat je nu moet oefenen</small></span><span class="arr">→</span></button>
+  <button class="band" data-a="ritpick"><span class="bullet b${cur.n}">${cur.n}</span><span class="t">Start treinrit<small>De app kiest wat je nu moet oefenen</small></span><span class="arr">${ICON.arrow}</span></button>
   <div class="list" style="border-top:0">
     <button class="li" data-a="line" data-arg="${cur.n}"><span class="t">Verder op Lijn ${cur.n} <small>${cur.name}</small></span><span class="mono">${mastered(cur)}/${cur.learn.length}</span></button>
     <button class="li" data-a="sprint"><span class="t">Sprint <small>60 seconden snel rekenen</small></span><span class="mono">record ${st.best.sprint}</span></button>
@@ -2176,14 +2200,14 @@ line() {
     prog(Math.round(L.learn.reduce((a, s) => a + ss(s.id).m, 0) / L.learn.length), n) + `
     <div class="ex">${L.intro}${open ? '' : `<p><b>Deze lijn is nog gesloten.</b> Hij gaat open als je op Lijn ${n - 1} de eindbaas ${LINES[n - 1].boss.name} verslaat.</p>`}</div>
     <div class="map">${lineSVG(n)}</div>
-    ${n < 6 ? `<div class="row"><button class="btn line" data-a="line" data-arg="${n + 1}">Volgende lijn: ${LINES[n + 1].name} →</button></div>` : ''}`;
+    ${n < 6 ? `<div class="row"><button class="btn line" data-a="line" data-arg="${n + 1}">Volgende lijn: ${LINES[n + 1].name}${ICON.arrowS}</button></div>` : ''}`;
 },
 station() {
   const s = byId(VIEW.id), i = STATIONS.indexOf(s);
-  const backL = `<button class="x" data-a="line" data-arg="${s.line}" aria-label="Terug">←</button>`;
+  const backL = `<button class="x" data-a="line" data-arg="${s.line}" aria-label="Terug">${ICON.back}</button>`;
   if (s.boss) { const n = s.line, won = lineDone(n);
     return sign(s.name, `eindbaas lijn ${n}`, backL, '', n) + `
-    <div class="ex"><div class="no">LAATSTE HALTE VAN LIJN ${n}</div><h3>Acht vragen. Zes goed en ${n < 6 ? `Lijn ${n + 1} · ${LINES[n + 1].name} gaat open.` : 'je bent op je eindbestemming.'}</h3>
+    <div class="ex"><h3>Acht vragen. Zes goed en ${n < 6 ? `Lijn ${n + 1} · ${LINES[n + 1].name} gaat open.` : 'je bent op je eindbestemming.'}</h3>
     <p>Je krijgt vragen op het hoogste niveau, uit alle ${LINES[n].learn.length} stations van deze lijn door elkaar. Hints mogen. De uitwerking zie je na elke vraag.</p>
     <p>Twijfel je over een onderwerp? Kijk dan eerst nog even naar het spiekbriefje van dat station.</p>
     ${won ? '<p class="muted">Je hebt deze eindbaas al verslagen. Lukt het nog een keer?</p>' : ''}</div>
@@ -2193,28 +2217,28 @@ station() {
   if (tab === 'overzicht') {
     const first = !ss(s.id).seen;
     body = `${first ? `<p class="lead">Je komt aan op station ${CODE[s.id]}: <b>${s.name}</b>.</p>` : ''}
-      ${LINES[s.line].learn[0] === s ? `<div class="ex"><div class="no">LIJN ${s.line}</div><h3>Je begint aan Lijn ${s.line} · ${LINES[s.line].name}</h3>${LINES[s.line].intro}</div>` : ''}
-      <div class="ex"><div class="no">WAT GA JE LEREN</div><ul class="goals">${s.goals.map(g => `<li><span>${g}</span></li>`).join('')}</ul></div>
-      <div class="ex"><div class="no">WAAROM IS DIT BELANGRIJK</div><p>${s.why}</p></div>
-      <div class="ex"><div class="no">WAT MOET JE AL KUNNEN</div><p>${s.pre}</p></div>
-      <div class="ex"><div class="no">BELANGRIJKE WOORDEN</div><dl class="words">${s.words.map(w => `<dt>${w[0]}</dt><dd>${w[1]}</dd>`).join('')}</dl></div>
-      <div class="ex"><div class="no">ZO WERKT DIT STATION</div><ol class="howto">
+      ${LINES[s.line].learn[0] === s ? `<div class="ex"><h3>Je begint aan Lijn ${s.line} · ${LINES[s.line].name}</h3>${LINES[s.line].intro}</div>` : ''}
+      <div class="ex"><h3>Wat ga je leren</h3><ul class="goals">${s.goals.map(g => `<li><span>${g}</span></li>`).join('')}</ul></div>
+      <div class="ex"><h3>Waarom is dit belangrijk</h3><p>${s.why}</p></div>
+      <div class="ex"><h3>Wat moet je al kunnen</h3><p>${s.pre}</p></div>
+      <div class="ex"><h3>Belangrijke woorden</h3><dl class="words">${s.words.map(w => `<dt>${w[0]}</dt><dd>${w[1]}</dd>`).join('')}</dl></div>
+      <div class="ex"><h3>Zo werkt dit station</h3><ol class="howto">
         <li><span class="mono">1</span><span><b>Uitleg</b>Lees de korte uitleg, de veelgemaakte fouten en het spiekbriefje.</span></li>
         <li><span class="mono">2</span><span><b>Voorbeelden</b>Tik ${s.examples.length} uitgewerkte voorbeelden stap voor stap door.</span></li>
         <li><span class="mono">3</span><span><b>Oefenen</b>De vragen worden moeilijker naarmate je beter wordt. Bij 80% beheers je het station.</span></li></ol></div>
-      <div class="row"><button class="btn" data-a="tab" data-arg="uitleg">${first ? 'Begin met de uitleg →' : 'Naar de uitleg →'}</button></div>`;
+      <div class="row"><button class="btn" data-a="tab" data-arg="uitleg">${first ? 'Begin met de uitleg' : 'Naar de uitleg'}${ICON.arrowS}</button></div>`;
   } else if (tab === 'uitleg') {
-    body = s.intro.map((c, k) => `<div class="ex"><div class="no">${String(k + 1).padStart(2, '0')}</div><h3>${c.t}</h3>${c.h}</div>`).join('') +
-      `<div class="ex"><div class="no">LET OP</div><h3>Veelgemaakte fouten</h3>${mistakesHTML(s)}</div>
-       <div class="ex"><div class="no">SPIEKBRIEFJE</div><h3>Alles op een rij</h3><div class="cheat">${s.summary}</div></div>
-       <div class="row"><button class="btn line" data-a="tab" data-arg="voorbeeld">Naar de voorbeelden →</button></div>`;
+    body = s.intro.map((c, k) => `<div class="ex"><h3>${c.t}</h3>${c.h}</div>`).join('') +
+      `<div class="ex"><h3>Veelgemaakte fouten</h3>${mistakesHTML(s)}</div>
+       <div class="ex"><h3>Spiekbriefje</h3><div class="cheat">${s.summary}</div></div>
+       <div class="row"><button class="btn line" data-a="tab" data-arg="voorbeeld">Naar de voorbeelden${ICON.arrowS}</button></div>`;
   } else {
     const k = VIEW.ex || 0, n = VIEW.step || 0, ex = s.examples[k], last = k === s.examples.length - 1;
     body = `<div style="display:flex;align-items:center;gap:12px;margin-top:16px"><span class="mono muted">VOORBEELD</span><div class="seg" style="margin:0">${s.examples.map((_, j) => `<button class="${j === k ? 'on' : ''}" data-a="exPick" data-arg="${j}">${j + 1}</button>`).join('')}</div></div>
       <div class="exq">${ex.q}</div>
       <div class="steps">${ex.steps.slice(0, n).map(x => `<div class="stp"><span>${x.eq}</span><span class="why">${x.why || ''}</span></div>`).join('')}</div>
       <div class="row">${n < ex.steps.length ? `<button class="btn line" data-a="step">Volgende stap  ${n + 1}/${ex.steps.length}</button>`
-        : last ? `<button class="btn" data-a="practice" data-arg="${s.id}">Zelf oefenen →</button>` : `<button class="btn line" data-a="exPick" data-arg="${k + 1}">Volgend voorbeeld →</button>`}</div>
+        : last ? `<button class="btn" data-a="practice" data-arg="${s.id}">Zelf oefenen${ICON.arrowS}</button>` : `<button class="btn line" data-a="exPick" data-arg="${k + 1}">Volgend voorbeeld${ICON.arrowS}</button>`}</div>
       ${n >= ex.steps.length && !last ? `<div class="row"><button class="btn text" data-a="practice" data-arg="${s.id}">Of meteen oefenen</button></div>` : ''}`;
   }
   const tabs = [['overzicht', 'Overzicht'], ['uitleg', 'Uitleg'], ['voorbeeld', 'Voorbeelden']];
@@ -2226,7 +2250,7 @@ welcome() {
   return `<section class="cover"><h1>Wiskunde Lijn</h1><div class="meta"><b>Reizigersgids</b><span class="mono muted">editie 2026</span></div>
     <div class="sub"><span class="bullet sm">0</span>VMBO naar HAVO wiskunde B</div></section>
     <p class="lead">Welkom. Deze gids brengt je stap voor stap van VMBO-niveau naar HAVO wiskunde B, in korte ritjes die passen in je treinreis.</p>
-    <div class="ex"><div class="no">HOE WERKT DEZE GIDS</div><ol class="howto">
+    <div class="ex"><h3>Hoe werkt deze gids</h3><ol class="howto">
       <li><span class="bullet sm">0</span><span><b>Lijnen en stations</b>Elke lijn is een vakgebied, elk station is één onderwerp. Je begint op Lijn 0, de basis.</span></li>
       <li><span class="mono">A</span><span><b>Aankomst</b>Bij elk nieuw station lees je eerst wat je gaat leren en waarom het belangrijk is.</span></li>
       <li><span class="mono">B</span><span><b>Uitleg en voorbeelden</b>Korte uitleg, veelgemaakte fouten, een spiekbriefje en voorbeelden die je stap voor stap doortikt.</span></li>
@@ -2235,12 +2259,12 @@ welcome() {
       <li><span class="mono">E</span><span><b>Overstappen</b>Aan het eind van elke lijn wacht een eindbaas. Versla je die, dan gaat de volgende lijn open. Zo reis je via zeven lijnen naar HAVO wiskunde B.</span></li>
       <li><span class="mono">F</span><span><b>Treinrit</b>Weinig tijd? Kies een treinrit van 5 tot 20 minuten en de app kiest zelf wat je moet oefenen.</span></li>
     </ol></div>
-    <div class="ex"><div class="no">LIJN 0</div><h3>${LINE0.title}</h3>${LINE0.intro}</div>
-    <div class="row"><button class="btn" data-a="welcomed">Naar de netkaart →</button></div>`;
+    <div class="ex"><h3>${LINE0.title}</h3>${LINE0.intro}</div>
+    <div class="row"><button class="btn" data-a="welcomed">Naar de netkaart${ICON.arrowS}</button></div>`;
 },
 practice() {
   const q = S.q, cs = byId(S.cur);
-  const close = `<button class="x" data-a="stop" aria-label="Stoppen">×</button>`;
+  const close = `<button class="x" data-a="stop" aria-label="Stop en bekijk je resultaat">${ICON.close}</button>`;
   let top;
   if (S.mode === 'rit') top = sign(cs.name, `treinrit · ${S.correct}/${S.count} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`, cs.line) + prog(ss(S.cur).m, cs.line);
   else if (S.mode === 'sprint') top = sign('Sprint', `${S.correct} goed`, close, `<span class="timer" id="timer">${timeLeft()}</span>`) + `<div class="progress"><i id="sprintbar" style="width:100%"></i></div>`;
@@ -2255,19 +2279,19 @@ practice() {
   <div class="qa"><div class="lbl">${q.label || (q.txt ? 'Opgave' : 'Reken uit')}</div>
     <div class="q ${q.txt ? 'txt' : ''}">${q.html}</div>
     ${tip ? `<div class="tip">${tip}</div>` : ''}
-    <div class="ans ${S.input ? '' : 'empty'} ${ansCls}" id="ans">${S.input.replace(/-/g, M)}</div></div>
-  ${S.hints.map((h, i) => `<div class="hint"><span class="mono">HINT ${i + 1}</span><span>${h}</span></div>`).join('')}
+    <div class="ans ${S.input ? '' : 'empty'} ${ansCls}" id="ans" role="status" aria-live="polite" aria-label="Jouw antwoord">${S.input.replace(/-/g, M)}</div></div>
+  ${S.hints.map((h, i) => `<div class="hint"><span class="hl">Hint ${i + 1}</span><span>${h}</span></div>`).join('')}
   ${S.phase === 'ask' ? `
     ${S.mode !== 'sprint' ? `<div class="tools"><button data-a="hint" ${S.hints.length >= 3 ? 'disabled' : ''}>Hint ${S.hints.length}/3</button><button data-a="sheet">Uitleg</button><button data-a="pad">Kladblok</button></div>` : ''}
-    <div class="pad">${['7', '8', '9', '⌫', '4', '5', '6', '/', '1', '2', '3', '−', ',', '0', 'C', 'OK'].map(k => `<button data-a="key" data-arg="${k}" class="${k === 'OK' ? 'ok' : /[⌫\/−,C]/.test(k) ? 'op' : ''}">${k}</button>`).join('')}</div>` : feedbackView()}`;
+    <div class="pad" role="group" aria-label="Toetsenbord">${['7', '8', '9', '⌫', '4', '5', '6', '/', '1', '2', '3', '−', ',', '0', 'C', 'OK'].map(k => `<button data-a="key" data-arg="${k}" class="${k === 'OK' ? 'ok' : /[⌫\/−,C]/.test(k) ? 'op' : ''}"${KEYLABEL[k] ? ` aria-label="${KEYLABEL[k]}"` : ''}>${k === '⌫' ? `<span style="display:grid;place-items:center">${ICON.del}</span>` : k}</button>`).join('')}</div>` : feedbackView()}`;
 },
 ritpick() {
   const rows = [[5, 'Korte rit', 'ongeveer 8 vragen'], [10, 'Sprinter', 'ongeveer 15 vragen'], [15, 'Intercity', 'ongeveer 22 vragen'], [20, 'Lange rit', 'ongeveer 30 vragen']];
   return sign('Treinrit', 'kies je reistijd') + `
     <p style="margin-top:18px">De app kiest zelf de vragen: vooral wat je nog lastig vindt, en af en toe iets wat je al kunt, zodat je het niet vergeet.</p>
     <div class="board"><div class="li hd"><span>Duur</span><span>Rit</span><span></span></div>
-    ${rows.map(r => `<button class="li" data-a="rit" data-arg="${r[0]}"><span class="time">${r[0]}:00</span><span class="t">${r[1]}<br><small>${r[2]}</small></span><span>→</span></button>`).join('')}
-    <button class="li" data-a="rit" data-arg="0"><span class="time">--:--</span><span class="t">Tot ik uitstap<br><small>geen timer, stop wanneer je wilt</small></span><span>→</span></button></div>`;
+    ${rows.map(r => `<button class="li" data-a="rit" data-arg="${r[0]}"><span class="time">${r[0]}:00</span><span class="t">${r[1]}<br><small>${r[2]}</small></span><span>${ICON.arrow}</span></button>`).join('')}
+    <button class="li" data-a="rit" data-arg="0"><span class="time">--:--</span><span class="t">Tot ik uitstap<br><small>geen timer, stop wanneer je wilt</small></span><span>${ICON.arrow}</span></button></div>`;
 },
 summary() {
   const r = VIEW.res;
@@ -2280,13 +2304,13 @@ summary() {
       <div><span>Verdiend</span><span class="dots"></span><b>+${r.xp} XP</b></div>
       <div><span>Reeks</span><span class="dots"></span><b>${streakNow()} ${streakNow() === 1 ? 'dag' : 'dagen'}</b></div>
     </div>
-    ${r.next !== null && r.next !== undefined ? `<div class="row"><button class="btn" data-a="line" data-arg="${r.next}">Naar Lijn ${r.next} · ${LINES[r.next].name} →</button></div>` : ''}
+    ${r.next !== null && r.next !== undefined ? `<div class="row"><button class="btn" data-a="line" data-arg="${r.next}">Naar Lijn ${r.next} · ${LINES[r.next].name}${ICON.arrowS}</button></div>` : ''}
     <div class="row"><button class="btn ${r.next != null ? 'line' : ''}" data-a="home">Terug naar de kaart</button></div>`;
 },
 explain() {
   const s = byId(VIEW.id);
   return sign('Jij bent de leraar', `station ${CODE[s.id]} beheerst`, '') + `
-    <div class="ex"><div class="no">OPDRACHT</div><h3>${s.explain}</h3>
+    <div class="ex"><h3>${s.explain}</h3>
     <p class="muted">Een goede leraar kan het simpel uitleggen. Schrijf het op alsof je het aan een leerling uit de tweede klas vertelt.</p>
     <textarea id="expl" placeholder="Jouw uitleg…">${st.notes[s.id] || ''}</textarea></div>
     <div class="row"><button class="btn" data-a="saveExplain">Bewaar in notitieboek  +30 XP</button></div>
@@ -2295,7 +2319,7 @@ explain() {
 notes() {
   return sign('Notitieboek', 'jouw uitleg per station') + `
     <p style="margin-top:18px" class="muted">Hier bewaar je je eigen uitleg. Later wordt dit je lesmateriaal.</p>
-    ${LEARN.filter(s => lineOpen(s.line)).map(s => `<div class="ex"><div class="no">STATION ${CODE[s.id]}</div><h3>${s.name}</h3><p class="muted">${s.explain}</p>
+    ${LEARN.filter(s => lineOpen(s.line)).map(s => `<div class="ex"><h3>${s.name}<span class="code">${CODE[s.id]}</span></h3><p class="muted">${s.explain}</p>
       <textarea data-note="${s.id}" placeholder="${ss(s.id).m >= 80 ? 'Schrijf hier je uitleg…' : 'Je kunt al schrijven. De 30 XP krijg je als je het station voor 80% beheerst.'}">${st.notes[s.id] || ''}</textarea>
       <div class="row"><button class="btn line" data-a="saveNote" data-arg="${s.id}">Opslaan</button></div></div>`).join('')}`;
 },
@@ -2306,44 +2330,43 @@ function mistakesHTML(s) {
 }
 function sheetOpen(id) {
   const s = byId(id);
-  document.getElementById('sheetIn').innerHTML = `<header class="sign"><span class="bullet">0</span><h1>${s.name}<small>spiekbriefje</small></h1><button class="x" data-a="sheetClose" aria-label="Sluiten">×</button></header>
+  document.getElementById('sheetIn').innerHTML = `<header class="sign"><span class="bullet">0</span><h1>${s.name}<small>spiekbriefje</small></h1><button class="x" data-a="sheetClose" aria-label="Sluiten">${ICON.close}</button></header>
     <div class="cheat" style="margin-top:16px">${s.summary}</div>
-    <div class="ex"><div class="no">VEELGEMAAKTE FOUTEN</div>${mistakesHTML(s)}</div>
+    <div class="ex"><h3>Veelgemaakte fouten</h3>${mistakesHTML(s)}</div>
     ${s.intro.map(c => `<div class="ex"><h3>${c.t}</h3>${c.h}</div>`).join('')}
     <div class="row"><button class="btn" data-a="sheetClose">Terug naar de vraag</button></div>`;
   document.getElementById('sheet').hidden = false; document.getElementById('sheetIn').scrollTop = 0;
 }
 function levelUpView() {
   const s = byId(S.levelUp.id), L = s.levels[S.levelUp.lv];
-  return `<div class="newlvl"><div class="no mono" style="color:var(--l0)">NIVEAU ${S.levelUp.lv} VAN 3 · STATION ${CODE[s.id]}</div>
-    <div class="ex" style="padding-top:8px"><h3>${L.t}</h3>${L.h}</div>
+  return `<div class="newlvl"><div class="ex" style="padding-top:8px"><h3>${L.t}</h3><p class="meta">Niveau ${S.levelUp.lv} van 3 · station ${CODE[s.id]}</p>${L.h}</div>
     <p class="muted" style="margin-top:14px;font-size:14px">Je bent goed bezig: daarom worden de vragen nu iets moeilijker.</p>
-    <div class="row"><button class="btn" data-a="lvOk">Verder oefenen →</button></div></div>`;
+    <div class="row"><button class="btn" data-a="lvOk">Verder oefenen${ICON.arrowS}</button></div></div>`;
 }
 function feedbackView() {
   const q = S.q;
   const solHtml = `<div class="sol"><div>${q.html}</div>${q.sol.map(x => `<div>${x.eq}${x.why ? `<span class="why">${x.why}</span>` : ''}</div>`).join('')}</div>`;
-  if (S.phase === 'wrong1') return `<div class="fb meh"><h3>Nog niet.</h3><p>${S.msg || 'Probeer het nog een keer, eventueel met een hint.'}</p>
+  if (S.phase === 'wrong1') return `<div role="status" class="fb meh"><h3>Nog niet.</h3><p>${S.msg || 'Probeer het nog een keer, eventueel met een hint.'}</p>
     <div class="row"><button class="btn" data-a="retry">Opnieuw</button><button class="btn line" data-a="showSol">Uitwerking</button></div></div>`;
-  if (S.lastOk) return `<div class="fb good"><h3>${S.praise}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>
-    ${S.showSol ? solHtml : ''}<div class="row">${S.showSol ? '' : '<button class="btn line" data-a="toggleSol">Uitwerking</button>'}<button class="btn" data-a="next">Volgende →</button></div></div>`;
-  return `<div class="fb bad"><h3>Het antwoord is ${ansHTML(q)}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}${solHtml}
-    <p class="xp" style="margin-top:10px">Deze vraag komt later terug.</p><div class="row"><button class="btn" data-a="next">Volgende →</button></div></div>`;
+  if (S.lastOk) return `<div role="status" class="fb good"><h3>${S.praise}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>
+    ${S.showSol ? solHtml : ''}<div class="row">${S.showSol ? '' : '<button class="btn line" data-a="toggleSol">Uitwerking</button>'}<button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`;
+  return `<div role="status" class="fb bad"><h3>Het antwoord is ${ansHTML(q)}</h3>${S.msg ? `<p>${S.msg}</p>` : ''}${solHtml}
+    <p class="xp" style="margin-top:10px">Deze vraag komt later terug.</p><div class="row"><button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`;
 }
 const toolsHTML = () => `<div class="tools"><button data-a="hint" ${S.hints.length >= 3 ? 'disabled' : ''}>Hint ${S.hints.length}/3</button><button data-a="sheet">Uitleg</button><button data-a="pad">Kladblok</button></div>`;
 function choiceView(q) {
   const done = S.phase === 'done';
   const sol = `<div class="sol">${q.sol.map(x => `<div>${x.eq}${x.why ? `<span class="why">${x.why}</span>` : ''}</div>`).join('')}</div>`;
   return `<div class="qa"><div class="lbl">${q.label || 'Kies het goede antwoord'}</div><div class="q ${q.txt ? 'txt' : ''}">${q.html}</div></div>
-    ${S.hints.map((h, i) => `<div class="hint"><span class="mono">HINT ${i + 1}</span><span>${h}</span></div>`).join('')}
+    ${S.hints.map((h, i) => `<div class="hint"><span class="hl">Hint ${i + 1}</span><span>${h}</span></div>`).join('')}
     <div class="mc choice">${q.options.map((o, i) => `<button data-a="choice" data-arg="${i}" class="${done && i === q.correct ? 'right' : ''} ${done && i === S.mcPick && i !== q.correct ? 'wrong' : ''}" ${done ? 'disabled' : ''}><span class="mono">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}</div>
-    ${done ? `<div class="fb ${S.lastOk ? 'good' : 'bad'}"><h3>${S.lastOk ? S.praise : `Het goede antwoord is ${'ABCD'[q.correct]}`}</h3>${S.lastOk ? `<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>` : ''}${sol}<div class="row"><button class="btn" data-a="next">Volgende →</button></div></div>` : toolsHTML()}`;
+    ${done ? `<div role="status" class="fb ${S.lastOk ? 'good' : 'bad'}"><h3>${S.lastOk ? S.praise : `Het goede antwoord is ${'ABCD'[q.correct]}`}</h3>${S.lastOk ? `<p class="xp">+${S.gained} XP${S.hintsUsed ? ' · met hint' : ''}</p>` : ''}${sol}<div class="row"><button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>` : toolsHTML()}`;
 }
 function mcView(q) {
   const done = S.phase === 'done';
   return `<div class="qa"><div class="lbl">Vind de fout</div><div class="q txt">Een leerling heeft deze som gemaakt. In welke regel zit de fout?</div></div>
     <div class="mc">${q.lines.map((l, i) => `<button ${i === 0 ? '' : `data-a="mc" data-arg="${i}"`} class="${i === 0 ? 'first' : ''} ${done && i === q.wrong ? 'right' : ''} ${done && i === S.mcPick && i !== q.wrong ? 'wrong' : ''}" ${done || i === 0 ? 'disabled' : ''}><span class="mono">${i === 0 ? '' : i}</span><span>${l}</span></button>`).join('')}</div>
-    ${done ? `<div class="fb ${S.lastOk ? 'good' : 'bad'}"><h3>${S.lastOk ? 'Goed gezien.' : `De fout zit in regel ${q.wrong}.`}</h3><p>${q.explain}</p>${S.lastOk ? `<p class="xp">+${S.gained} XP</p>` : ''}<div class="row"><button class="btn" data-a="next">Volgende →</button></div></div>`
+    ${done ? `<div role="status" class="fb ${S.lastOk ? 'good' : 'bad'}"><h3>${S.lastOk ? 'Goed gezien.' : `De fout zit in regel ${q.wrong}.`}</h3><p>${q.explain}</p>${S.lastOk ? `<p class="xp">+${S.gained} XP</p>` : ''}<div class="row"><button class="btn" data-a="next">Volgende${ICON.arrowS}</button></div></div>`
       : '<p class="muted" style="margin-top:14px;font-size:14px">Tik op de foute regel. Fouten herkennen doe je als leraar elke dag.</p>'}`;
 }
 
@@ -2380,7 +2403,8 @@ function finishQ(ok) {
   save();
 }
 function submit() {
-  if (S.phase !== 'ask' || !S.input) return;
+  if (S.phase !== 'ask') return;
+  if (!S.input) { toast('Typ eerst je antwoord met de toetsen'); return; }
   const q = S.q, res = judge(q, S.input);
   if (!res) { toast('Typ een getal, zoals −3, 2,5 of 3/4'); return; }
   if (S.mode === 'sprint') {
@@ -2454,7 +2478,7 @@ const ACT = {
     if (!lineOpen(s.line)) { toast(`Lijn ${s.line} gaat open als je de eindbaas van Lijn ${s.line - 1} verslaat`); return; }
     if (!unlocked(s)) {
       if (s.boss) { toast('Haal eerst minstens 60% op alle stations van deze lijn'); return; }
-      if (VIEW.confirm !== id) { VIEW.confirm = id; toast('Dit station is nog gesloten. Tik nog een keer om het toch te openen.'); return; }
+      if (VIEW.confirm !== id) { VIEW.confirm = id; toast('Dit station gaat open bij 60% op het vorige station. Tik nog een keer als je het toch nu wilt openen.'); return; }
       ss(id).open = true; save();
     }
     go({ name: 'station', id, tab: s.boss || ss(id).seen ? 'uitleg' : 'overzicht' });
@@ -2506,6 +2530,8 @@ const ACT = {
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const f = ACT[el.dataset.a]; if (f) f(el.dataset.arg, el); });
 document.addEventListener('keydown', e => {
+  const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute && t.getAttribute('role') === 'button' && t.dataset && t.dataset.a) { e.preventDefault(); const f = ACT[t.dataset.a]; if (f) f(t.dataset.arg, t); return; }
   if (VIEW.name !== 'practice' || !S || e.target.tagName === 'TEXTAREA') return;
   if (S.levelUp) { if (e.key === 'Enter') ACT.lvOk(); return; }
   if (S.phase === 'ask' && S.q.kind !== 'mc' && S.q.kind !== 'choice') {
