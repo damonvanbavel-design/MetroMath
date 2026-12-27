@@ -21,7 +21,8 @@ Zeven lijnen, 37 stations en 7 eindbazen. Elke lijn gaat open als je de eindbaas
 **Functies**
 - **Uitleg → Voorbeeld → Oefenen** per station; het voorbeeld tik je stap voor stap door
 - **Oneindig veel vragen**: alle opgaven worden willekeurig gemaakt, op 3 niveaus die meegroeien met je beheersing
-- **Drie soorten vragen**: getal invullen (ook breuken en afgeronde kommagetallen), meerkeuze, en "vind de fout"
+- **Vier soorten vragen**: getal invullen (ook breuken en afgeronde kommagetallen), hele uitdrukkingen typen, meerkeuze, en "vind de fout"
+- **Hele uitdrukkingen typen**: met de toetsen x, xⁿ, ( ) en + typ je antwoorden als `x^2 − 2x − 15`, `(x + 3)(x − 5)` of `y = 2/3x + 1`. De app rekent zelf na of je antwoord gelijkwaardig is, in welke volgorde of vorm je het ook schrijft. Bij ontbinden controleert hij ook of het echt een product is. Gebruikt bij haakjes wegwerken, merkwaardige producten, ontbinden, verschuiven, lijnen, loodrecht, de afgeleide en raaklijnen.
 - **Slimme feedback**: herkent veelgemaakte fouten ("Je mag de noemers niet optellen!", "Haakjes vergeten!")
 - **3 hints per vraag**: een duwtje, dan de eerste stap, dan bijna het antwoord
 - **Volledige uitwerking** na elke vraag

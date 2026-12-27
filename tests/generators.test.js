@@ -1,5 +1,5 @@
 // Test alle vraaggeneratoren: geen kapotte tekst, goed antwoord wordt goedgerekend, foutmelding vuurt niet op het goede antwoord.
-const { STATIONS, F, parseAns, judge, ansHTML } = require('./load-core.js');
+const { STATIONS, F, parseAns, judge, ansHTML, equiv } = require('./load-core.js');
 const N = +process.argv[2] || 1500;
 let errs = 0, n = 0; const seen = {};
 const bad = s => /undefined|NaN|null|\[object|Infinity/.test(s);
@@ -19,6 +19,12 @@ for (const s of STATIONS) {
       if (new Set(q.options).size !== q.options.length || q.correct < 0) log('CHOICE', s.id, l, q.options);
       continue;
     }
+    if (q.kind === 'expr') {
+      const r = judge(q, q.ansTyped); if (!r || !r.ok) log('EXPR-ROUNDTRIP', s.id, l, strip(q.html), q.ansTyped, r && r.msg);
+      const r2 = judge(q, 'y=' + q.ansTyped); if (!r2 || !r2.ok) log('EXPR-PREFIX', s.id, l, q.ansTyped);
+      for (const [w] of q.wrongAsts) { const e = equiv(w, q.ansAst); if (e === true) { /* fout valt toevallig samen met goed antwoord: onschuldig */ } }
+      continue;
+    }
     if (!(q.ans instanceof F)) { log('ANS', s.id, l); continue; }
     const typed = q.ansText !== undefined ? q.ansText : q.ans.toString();
     const r = judge(q, typed);
@@ -26,6 +32,13 @@ for (const s of STATIONS) {
     // diag wordt alleen bij een fout antwoord getoond (zie judge), dus een toevallige match met het goede antwoord is onschuldig
     for (const st of q.sol) { const m = strip(st.eq).match(/links (\S+), rechts (\S+)/); if (m && m[1] !== m[2]) log('CONTROLE', s.id, strip(st.eq)); }
     seen[s.id] = (seen[s.id] || 0) + 1;
+  }
+  if (s.genExpr) for (const l of s.exprLevels) for (let i = 0; i < N; i++) {
+    n++; let q; try { q = s.genExpr(l); } catch (e) { log('THROW-EXPR', s.id, l, e.message); continue; }
+    const all = [q.html, q.label || '', q.tip || '', q.ansText, ...q.hints, ...q.sol.map(x => x.eq + (x.why || ''))].join('|');
+    if (bad(all) || q.hints.length !== 3) log('BAD-EXPR', s.id, l, strip(all).slice(0, 200));
+    const r = judge(q, q.ansTyped); if (!r || !r.ok) log('EXPR-ROUNDTRIP', s.id, l, strip(q.html), q.ansTyped, r && r.msg);
+    if (q.form === 'product') { const r3 = judge(q, q.ansTyped.replace(/\)\(/, ')*(')); if (!r3 || !r3.ok) log('EXPR-STAR', s.id, q.ansTyped); }
   }
   if (s.mc) for (let i = 0; i < 200; i++) { const m = s.mc(); if (bad(m.lines.join() + m.explain) || m.wrong < 1 || m.wrong >= m.lines.length) log('MC', s.id); }
 }

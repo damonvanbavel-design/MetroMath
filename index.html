@@ -173,7 +173,10 @@ svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
 .qa .q.txt{font-size:19px;font-weight:400;letter-spacing:0;line-height:1.5}
 .qa .q.txt .f{font-weight:700;font-size:24px}
 .qa .tip{font-size:13px;color:var(--ink2);margin-top:10px}
-.ans{display:flex;align-items:center;min-height:62px;margin-top:18px;padding:0 14px;border:2px solid var(--ink);background:var(--surface);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.ans{display:flex;align-items:center;flex-wrap:wrap;min-height:62px;margin-top:18px;padding:6px 14px;overflow-wrap:anywhere;border:2px solid var(--ink);background:var(--surface);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.ans>span{line-height:1.5}
+.ans sup{font-size:.6em;vertical-align:.8em}
+.ans.empty>span{display:none}
 .ans.empty::after{content:"Jouw antwoord";font-size:16px;font-weight:400;color:var(--ink3)}
 .ans.ok{border-color:var(--ok)}.ans.bad{border-color:var(--bad)}
 .tools{display:flex;gap:0;margin-top:12px;border:1px solid var(--rule)}
@@ -187,6 +190,10 @@ svg.tri{width:100%;max-width:300px;display:block;margin:4px 0}
 .pad button:active{background:var(--rule)}
 .pad .op{font-family:var(--mono);font-size:20px;color:var(--ink2)}
 .pad .ok{background:var(--ink);color:#fff;font-size:18px;font-weight:700}
+.pad.alg{grid-template-columns:repeat(5,1fr);margin-top:14px;margin-bottom:-14px;border-bottom:0}
+.pad.alg + .pad{margin-top:14px}
+.pad.alg button{padding:11px 0;font-size:21px}
+.pad.alg sup{font-size:.55em}
 .fb{border:2px solid var(--ink);background:var(--surface);padding:14px 16px 16px;margin-top:20px;animation:fade .2s}
 .fb.good{border-color:var(--ok);background:#EAF4EC}.fb.bad{border-color:var(--bad);background:#FBEDEA}.fb.meh{border-color:#C9A200;background:#FBF4D9}
 .fb h3{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
@@ -838,15 +845,139 @@ function C(o) {
   for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
   return Q(Object.assign({}, o, { kind: 'choice', options: opts, correct: opts.indexOf(right), ans: null, ansText: right }));
 }
-// één antwoord beoordelen (gebruikt door app én tests)
+/* ============ Uitdrukkingen: lezen, uitrekenen, vergelijken ============ */
+// Ondersteunt getallen (ook 2,5), x, + − × · * /, ^ (hele exponenten), haakjes en impliciet keer: 2x, 3(x+1), (x+1)(x−2).
+function tokenize(raw) {
+  let s = String(raw).replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/²/g, '^2').replace(/³/g, '^3').replace(/X/g, 'x').replace(/\s+/g, '');
+  const out = []; let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/[0-9.,]/.test(c)) { let j = i; while (j < s.length && /[0-9.,]/.test(s[j])) j++; const t = s.slice(i, j).replace(',', '.'); if ((t.match(/\./g) || []).length > 1 || t === '.') return { err: `"${s.slice(i, j)}" is geen geldig getal.` }; out.push({ t: 'n', v: decF(t.startsWith('.') ? '0' + t : t.endsWith('.') ? t + '0' : t) }); i = j; continue; }
+    if (c === 'x') { out.push({ t: 'x' }); i++; continue; }
+    if ('+-*/^()'.includes(c)) { out.push({ t: c }); i++; continue; }
+    return { err: `Het teken "${c}" ken ik niet. Gebruik cijfers, x, + − / ^ en haakjes.` };
+  }
+  return { tokens: out };
+}
+function parseExpr(raw) {
+  const tk = tokenize(raw); if (tk.err) return { err: tk.err };
+  const T = tk.tokens; let p = 0;
+  if (!T.length) return { err: 'Typ eerst je antwoord.' };
+  const peek = () => T[p] && T[p].t, eat = t => { if (peek() === t) { p++; return true; } return false; };
+  const startsAtom = () => ['n', 'x', '('].includes(peek());
+  function expr() { let a = term(); while (peek() === '+' || peek() === '-') { const o = T[p++].t; a = { o, a, b: term() }; } return a; }
+  function term() { let a = unary(); for (;;) { if (peek() === '*' || peek() === '/') { const o = T[p++].t; a = { o, a, b: unary() }; } else if (startsAtom()) a = { o: '*', a, b: power(), imp: true }; else return a; } }
+  function unary() { if (eat('-')) return { o: 'neg', a: unary() }; if (eat('+')) return unary(); return power(); }
+  function power() { const base = atom(); if (eat('^')) return { o: '^', a: base, b: unary() }; return base; }
+  function atom() {
+    const t = T[p];
+    if (!t) throw new Error('Je antwoord stopt halverwege.');
+    if (t.t === 'n') { p++; return { o: 'n', v: t.v }; }
+    if (t.t === 'x') { p++; return { o: 'x' }; }
+    if (t.t === '(') { p++; const e = expr(); if (!eat(')')) throw new Error('Er mist een sluithaakje ")".'); return e; }
+    if (t.t === ')') throw new Error('Er staat een sluithaakje ")" zonder openingshaakje.');
+    throw new Error(`Er staat een "${t.t === '*' ? '×' : t.t}" op een plek waar een getal of x hoort.`);
+  }
+  try { const ast = expr(); if (p < T.length) throw new Error(T[p].t === ')' ? 'Er staat een sluithaakje ")" te veel.' : 'Ik kan je antwoord niet helemaal lezen. Controleer de tekens.'); return { ast }; }
+  catch (e) { return { err: e.message }; }
+}
+function evalAst(n, x) {
+  switch (n.o) {
+    case 'n': return n.v;
+    case 'x': return x;
+    case 'neg': { const v = evalAst(n.a, x); return new F(-v.n, v.d); }
+    case '+': return evalAst(n.a, x).add(evalAst(n.b, x));
+    case '-': return evalAst(n.a, x).sub(evalAst(n.b, x));
+    case '*': return evalAst(n.a, x).mul(evalAst(n.b, x));
+    case '/': { const d = evalAst(n.b, x); if (d.n === 0) throw new Error('div0'); return evalAst(n.a, x).div(d); }
+    case '^': {
+      const e = evalAst(n.b, x); if (e.d !== 1 || Math.abs(e.n) > 12) throw new Error('exp');
+      const b = evalAst(n.a, x); let r = new F(1);
+      for (let i = 0; i < Math.abs(e.n); i++) r = r.mul(b);
+      if (e.n < 0) { if (r.n === 0) throw new Error('div0'); r = new F(r.d, r.n); }
+      return r;
+    }
+  }
+}
+const hasX = n => n.o === 'x' || (n.a && hasX(n.a)) || (n.b && hasX(n.b));
+const TESTX = [new F(-3), new F(-1), new F(0), new F(1, 2), new F(2), new F(5, 3), new F(4), new F(-7, 4)];
+// true = gelijkwaardig, false = verschillend, null = niet te vergelijken
+function equiv(a, b) {
+  let n = 0;
+  for (const x of TESTX) {
+    let va, vb;
+    try { va = evalAst(a, x); } catch (e) { if (e.message === 'exp') return null; continue; }
+    try { vb = evalAst(b, x); } catch (e) { continue; }
+    if (!va.eq(vb)) return false; n++;
+  }
+  return n >= 4 ? true : null;
+}
+// is het een product van factoren (ontbonden vorm)?
+function factors(n) { return n.o === '*' ? [...factors(n.a), ...factors(n.b)] : n.o === 'neg' ? [{ o: 'n', v: new F(-1) }, ...factors(n.a)] : n.o === '^' && n.b.o === 'n' ? [n] : [n]; }
+const isProduct = n => factors(n).filter(hasX).length >= 2 || factors(n).some(f => f.o === '^' && hasX(f.a));
+// "y = ...", "f'(x) = ..." of "x = ..." mag ervoor staan
+function stripLhs(raw) {
+  const s = String(raw); const i = s.lastIndexOf('=');
+  if (i < 0) return { rhs: s };
+  const lhs = s.slice(0, i).replace(/\s+/g, '').toLowerCase();
+  return { rhs: s.slice(i + 1), lhs };
+}
+const LHS_OK = /^(y|x|k|f\(x\)|f'\(x\)|g\(x\)|n)$/;
+// mooi weergeven wat iemand typt: x cursief, ^2 als superscript, - als echte min
+function prettyInput(raw) {
+  let s = String(raw).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  s = s.replace(/\^\(([^()]*)\)/g, '<sup>$1</sup>').replace(/\^(-?[0-9.,]+|x)/g, '<sup>$1</sup>').replace(/\^$/, '<sup class="q">□</sup>');
+  return s.replace(/\*/g, '·').replace(/-/g, M).replace(/x/g, '<i class="v">x</i>');
+}
+// uitdrukkingsvraag
+function Qe(o) {
+  const q = Q(Object.assign({}, o, { kind: 'expr', ans: null }));
+  const r = parseExpr(o.typed); if (!r.ast) throw new Error('Qe: kan antwoord niet lezen: ' + o.typed + ' ' + r.err);
+  q.ansAst = r.ast; q.ansTyped = o.typed; q.ansText = o.ansHTML || prettyInput(o.typed);
+  q.wrongAsts = (o.wrongs || []).map(([t, m]) => [parseExpr(t).ast, m]).filter(w => w[0]);
+  q.tip = o.tip || `Typ de hele uitdrukking, bijvoorbeeld ${X}<sup>2</sup> ${M} 3${X} + 2. Een macht maak je met de toets ${X}<sup>□</sup>.`;
+  return q;
+}
+// ASCII-veelterm voor getypte antwoorden: [[coef, 'x^2'], [coef, 'x'], [c, '']]
+function polyT(terms) {
+  let s = '';
+  for (const [c0, v] of terms) {
+    const c = asF(c0); if (c.n === 0) continue;
+    const a = new F(Math.abs(c.n), c.d), num = a.d === 1 ? String(a.n) : `${a.n}/${a.d}`;
+    const body = v ? (a.n === 1 && a.d === 1 ? '' : num) + v : num;
+    s += !s ? (c.n < 0 ? '-' : '') + body : (c.n < 0 ? '-' : '+') + body;
+  }
+  return s || '0';
+}
+// één antwoord beoordelen (gebruikt door app én tests). Geeft null of {ok, soft, msg}.
 function judge(q, raw) {
-  const x = parseAns(raw); if (!x) return null;
-  let r;
-  if (q.check) r = q.check(raw, x);
-  else if (q.approx !== undefined) r = { ok: near(x, q.approx, q.tol) };
-  else r = { ok: x.eq(q.ans) };
-  if (!r.ok && !r.soft) r.msg = r.msg || q.diag(x) || '';
-  r.x = x; return r;
+  const { rhs, lhs } = stripLhs(raw);
+  if (lhs !== undefined && !LHS_OK.test(lhs)) return { ok: false, soft: true, msg: 'Links van het is-teken mag alleen y, x of f(x) staan. Typ anders alleen de uitkomst.' };
+  if (q.kind === 'expr') {
+    const r = parseExpr(rhs); if (!r.ast) return { ok: false, soft: true, msg: r.err };
+    const e = equiv(r.ast, q.ansAst);
+    if (e === null) return { ok: false, soft: true, msg: 'Deze uitdrukking kan ik niet controleren. Gebruik alleen hele getallen als exponent.' };
+    if (e) {
+      if (q.form === 'product' && !isProduct(r.ast)) return { ok: false, soft: true, msg: 'Dat klopt, maar het is nog niet ontbonden. Schrijf het als product met haakjes, zoals (x + 2)(x − 3).' };
+      return { ok: true };
+    }
+    if (!hasX(r.ast) && hasX(q.ansAst)) return { ok: false, msg: 'Het antwoord is een uitdrukking met x, geen los getal.' };
+    for (const [w, m] of q.wrongAsts) if (equiv(r.ast, w)) return { ok: false, msg: m };
+    return { ok: false, msg: '' };
+  }
+  let x = parseAns(rhs);
+  if (!x) {
+    const r = parseExpr(rhs);
+    if (r.ast && !hasX(r.ast)) return { ok: false, soft: true, msg: 'Reken het helemaal uit en typ alleen de uitkomst, als één getal of breuk.' };
+    if (r.ast) return { ok: false, soft: true, msg: 'Hier wordt één getal gevraagd, geen uitdrukking met x. Een breuk mag, zoals 3/4.' };
+    return null;
+  }
+  let res;
+  if (q.check) res = q.check(rhs, x);
+  else if (q.approx !== undefined) res = { ok: near(x, q.approx, q.tol) };
+  else res = { ok: x.eq(q.ans) };
+  if (!res.ok && !res.soft) res.msg = res.msg || q.diag(x) || '';
+  res.x = x; return res;
 }
 const ansHTML = q => q.ansText !== undefined ? q.ansText : frF(q.ans);
 // rechthoekige driehoek: hoek bij A, rechte hoek bij C. labels: {AB, BC, AC, A}
@@ -2007,6 +2138,109 @@ STATIONS.push(
 { id: 'baas6', line: 6, boss: true, name: 'Eindstation HAVO B', sub: 'eindbaas lijn 6' },
 );
 
+/* ============ Vragen waarin je de hele uitdrukking typt ============ */
+const pT = cs => polyT(cs.map((c, i) => [c, i === 0 ? '' : i === 1 ? 'x' : `x^${i}`]).reverse()); // cs[i] = coef van x^i
+const facT = a => `(x${a === 0 ? '' : a > 0 ? '+' + a : a})`;
+const YIS = `<div class="f">${V('y')} =</div>`;
+const EXPR_VARIANTS = {
+  haak: { p: { 1: .3, 2: .45, 3: .5 }, make(l) {
+    if (l === 1) { const a = R(2, 9), b = RN(-9, 9), c = RN(-9, 9), k = a * b + c;
+      return Qe({ html: `${a}(${lin(1, b)}) ${sg(c)}`, label: 'Werk de haakjes weg en vereenvoudig', typed: polyT([[a, 'x'], [k, '']]), ansHTML: lin(a, k),
+        hints: ['Vermenigvuldig het getal voor de haakjes met álles tussen de haakjes.', `${a} · ${X} = ${a}${X} en ${a} · ${p(b)} = ${a * b}`, `Tel daarna ${fmt(c)} erbij op.`],
+        sol: [{ eq: `= ${a}${X} ${sg(a * b)} ${sg(c)}`, why: 'haakjes wegwerken' }, { eq: `= ${lin(a, k)}` }], wrongs: [[polyT([[a, 'x'], [b + c, '']]), `Je bent vergeten ${p(b)} ook met ${a} te vermenigvuldigen.`]] }); }
+    if (l === 2) { let a, c; do { a = R(2, 7); c = R(2, 7); } while (a === c);
+      const b = RN(-9, 9), d = RN(-9, 9), A = a - c, B = a * b - c * d;
+      return Qe({ html: `${a}(${lin(1, b)}) ${M} ${c}(${lin(1, d)})`, label: 'Werk de haakjes weg en vereenvoudig', typed: polyT([[A, 'x'], [B, '']]), ansHTML: lin(A, B),
+        hints: [`Werk beide haakjes apart weg. Het minteken hoort bij de ${c}.`, `${M}${c} · ${X} = ${M}${c}${X} en ${M}${c} · ${p(d)} = ${fmt(-c * d)}`, 'Neem daarna de x-termen samen en de losse getallen samen.'],
+        sol: [{ eq: `= ${a}${X} ${sg(a * b)} ${M} ${c}${X} ${sg(-c * d)}` }, { eq: `= ${lin(A, B)}`, why: 'samennemen' }],
+        wrongs: [[polyT([[A, 'x'], [a * b + c * d, '']]), `Het minteken voor de ${c} geldt voor álles tussen de haakjes: ${M}${c} · ${p(d)} = ${fmt(-c * d)}.`], [polyT([[a + c, 'x'], [B, '']]), `Het is ${a}${X} ${M} ${c}${X}, niet plus.`]] }); }
+    const a = RN(-8, 8), b = RN(-8, 8);
+    return Qe({ html: `(${lin(1, a)})(${lin(1, b)})`, label: 'Werk de haakjes weg', typed: polyT([[1, 'x^2'], [a + b, 'x'], [a * b, '']]), ansHTML: quad(1, a + b, a * b),
+      hints: ['Vermenigvuldig elke term met elke term: vier producten.', `${X} · ${X}, ${X} · ${p(b)}, ${p(a)} · ${X} en ${p(a)} · ${p(b)}`, `Neem de twee ${X}-termen samen: ${fmt(b)}${X} en ${fmt(a)}${X}.`],
+      sol: [{ eq: `= ${X2} ${sg(b)}${X} ${sg(a)}${X} ${sg(a * b)}`, why: 'vier producten' }, { eq: `= ${quad(1, a + b, a * b)}` }],
+      wrongs: [[polyT([[1, 'x^2'], [a * b, '']]), 'Je bent de twee middelste producten vergeten.'], [polyT([[1, 'x^2'], [a + b, 'x'], [a + b, '']]), `Het getal achteraan is ${p(a)} · ${p(b)}, niet de som.`]] });
+  } },
+  merk: { p: { 1: .4, 2: .4, 3: .5 }, make(l) {
+    if (l === 2 && Math.random() < .4) { const a = R(2, 12);
+      return Qe({ html: `(${X} + ${a})(${X} ${M} ${a})`, label: 'Werk de haakjes weg', typed: `x^2-${a * a}`, ansHTML: `${X2} ${M} ${a * a}`,
+        hints: ['Dit is het patroon (a + b)(a − b) = a² − b².', 'De middelste termen vallen tegen elkaar weg.', `Het getal is ${M}${sup(a, 2)}.`], sol: [{ eq: `= ${X2} ${M} ${sup(a, 2)} = ${X2} ${M} ${a * a}` }],
+        wrongs: [[`x^2+${a * a}`, `Bijna: (${X} + ${a})(${X} ${M} ${a}) = ${X2} ${M} ${a * a}, met een min.`]] }); }
+    const k = l === 3 ? R(2, 4) : 1, a = RN(-9, 9), typed = polyT([[k * k, 'x^2'], [2 * k * a, 'x'], [a * a, '']]);
+    const wr = [[polyT([[k * k, 'x^2'], [a * a, '']]), 'Je bent het dubbel product vergeten: de middelste term is 2ab.'], [polyT([[k * k, 'x^2'], [k * a, 'x'], [a * a, '']]), 'De middelste term is twee keer a · b.'], [polyT([[k * k, 'x^2'], [2 * k * a, 'x'], [-a * a, '']]), `Het laatste getal is ${p(a)}<sup>2</sup> = ${a * a}: een kwadraat is nooit negatief.`]];
+    if (k > 1) wr.push([polyT([[k, 'x^2'], [2 * k * a, 'x'], [a * a, '']]), `Kwadrateer de héle term: (${k}${X})<sup>2</sup> = ${k * k}${X2}.`]);
+    return Qe({ html: `(${lin(k, a)})<sup>2</sup>`, label: 'Werk de haakjes weg', typed, ansHTML: quad(k * k, 2 * k * a, a * a),
+      hints: [`Gebruik het patroon (a ${a < 0 ? M : '+'} b)² = a² ${a < 0 ? M : '+'} 2ab + b².`, `Hier is a = ${lin(k, 0)} en b = ${Math.abs(a)}.`, `De middelste term is 2 · ${lin(k, 0)} · ${p(a)} = ${fmt(2 * k * a)}${X}.`],
+      sol: [{ eq: `= ${quad(k * k, 2 * k * a, a * a)}`, why: 'patroon (a + b)² = a² + 2ab + b²' }], wrongs: wr });
+  } },
+  ontb: { p: { 2: .4, 3: .45 }, make(l) {
+    if (l === 3 && Math.random() < .3) { const b = RN(-12, 12);
+      return Qe({ html: `${X2} ${sg(b)}${X}`, label: 'Ontbind in factoren', form: 'product', typed: `x${facT(b)}`, ansHTML: `${X}(${lin(1, b)})`,
+        hints: [`In beide termen zit een ${X}.`, `Haal ${X} buiten haakjes.`, `${X} · ${X} = ${X2} en ${X} · ${p(b)} = ${fmt(b)}${X}`], sol: [{ eq: `= ${X}(${lin(1, b)})`, why: `${X} buiten haakjes` }],
+        wrongs: [[`x${facT(-b)}`, 'Controleer het teken: werk je haakjes terug weg, dan moet je de opgave weer krijgen.']] }); }
+    if (l === 3 && Math.random() < .3) { const a = R(2, 12);
+      return Qe({ html: `${X2} ${M} ${a * a}`, label: 'Ontbind in factoren', form: 'product', typed: `(x+${a})(x-${a})`, ansHTML: `(${X} + ${a})(${X} ${M} ${a})`,
+        hints: ['Dit is een verschil van twee kwadraten.', `${a * a} = ${sup(a, 2)}`, 'a² − b² = (a + b)(a − b)'], sol: [{ eq: `= (${X} + ${a})(${X} ${M} ${a})` }],
+        wrongs: [[`(x+${a})^2`, 'Dan krijg je x² + 2ax + a². Eén factor moet een min hebben.'], [`(x-${a})^2`, 'Dan krijg je x² − 2ax + a². Eén factor moet een plus hebben.']] }); }
+    let a, b; do { a = l === 2 ? R(1, 9) : RN(-9, 9); b = l === 2 ? R(1, 9) : RN(-9, 9); } while (a === b || a + b === 0);
+    return Qe({ html: quad(1, a + b, a * b), label: 'Ontbind in factoren', form: 'product', typed: `${facT(a)}${facT(b)}`, ansHTML: `(${lin(1, a)})(${lin(1, b)})`,
+      hints: [`Zoek twee getallen met product ${fmt(a * b)} en som ${fmt(a + b)}.`, `De getallen zijn ${fmt(a)} en ${fmt(b)}.`, `Schrijf ze in de vorm (${X} + …)(${X} + …).`],
+      sol: [{ eq: `product ${fmt(a * b)}, som ${fmt(a + b)} → ${fmt(a)} en ${fmt(b)}`, why: 'product-som-methode' }, { eq: `= (${lin(1, a)})(${lin(1, b)})` }],
+      wrongs: [[`${facT(-a)}${facT(-b)}`, 'De tekens zijn omgedraaid. Werk je haakjes terug weg: dan moet je de opgave weer krijgen.']] });
+  } },
+  afg: { p: { 1: .5, 2: .45, 3: .4 }, make(l) {
+    const box = `<div class="f">${FD} =</div>`;
+    if (l === 1) { const a = RN(-9, 9), n = R(2, 6), co = a * n, ex = n - 1, typed = polyT([[co, ex === 1 ? 'x' : `x^${ex}`]]);
+      return Qe({ html: `${FX} = ${a === 1 ? '' : a === -1 ? M : a}${X}<sup>${n}</sup>${box}`, label: `Bepaal de afgeleide`, typed, ansHTML: `${fmt(co)}${ex === 1 ? X : `${X}<sup>${ex}</sup>`}`,
+        hints: ['Machtsregel: exponent naar voren, exponent één omlaag.', `De ${n} gaat keer ${fmt(a)}.`, `De nieuwe exponent is ${n} ${M} 1 = ${ex}.`], sol: [{ eq: `${FD} = ${n} · ${p(a)}${X}<sup>${ex}</sup> = ${fmt(co)}${ex === 1 ? X : `${X}<sup>${ex}</sup>`}` }],
+        wrongs: [[polyT([[co, `x^${n}`]]), 'De exponent gaat ook één omlaag.'], [polyT([[a, ex === 1 ? 'x' : `x^${ex}`]]), `Vergeet niet de exponent ${n} naar voren te halen.`]] }); }
+    let cs, html, pre = [];
+    if (l === 2) { cs = [RN(-9, 9), RN(-9, 9), RN(-5, 5), pick([0, RN(-3, 3)])]; html = `${FX} = ${polyx(cs)}`; }
+    else { const r = RN(-5, 5), k = pick([1, 2, -1]); if (Math.random() < .5) { cs = [0, 0, -k * r, k]; html = `${FX} = ${k === 1 ? '' : k === -1 ? M : k}${X2}(${lin(1, -r)})`; } else { cs = [0, -k * r, k, 0]; html = `${FX} = ${k === 1 ? '' : k === -1 ? M : k}${X}(${lin(1, -r)})`; } pre.push({ eq: `${FX} = ${polyx(cs)}`, why: 'eerst haakjes wegwerken' }); }
+    const d = derp(cs), noLower = cs.map((c, i) => c * i), keepC = [cs[0], ...d.slice(1)];
+    return Qe({ html: html + box, label: 'Bepaal de afgeleide', typed: pT(d), ansHTML: polyx(d),
+      hints: [pre.length ? 'Werk eerst de haakjes weg.' : 'Differentieer elke term apart.', 'a·xⁿ wordt n·a·xⁿ⁻¹, een losse x wordt 1, een los getal wordt 0.', `${FD} begint met ${polyx(d).split(' ')[0]}`],
+      sol: [...pre, { eq: `${FD} = ${polyx(d)}` }],
+      wrongs: [[pT(noLower), 'De exponent gaat bij elke term ook één omlaag.'], [pT([d[0] + cs[0], ...d.slice(1)]), 'Een los getal valt weg bij differentiëren: de afgeleide ervan is 0.']] });
+  } },
+  raak: { p: { 2: .4, 3: .4 }, make(l) {
+    const cs = l === 3 ? [RN(-6, 6), RN(-5, 5), RN(-3, 3), pick([1, -1])] : [RN(-8, 8), RN(-6, 6), pick([1, -1, 2])];
+    const d = derp(cs), x0 = RN(-3, 4), a = evalp(d, x0), y0 = evalp(cs, x0), b = y0 - a * x0;
+    return Qe({ html: `${FX} = ${polyx(cs)}${YIS}`, label: `Stel de vergelijking op van de raaklijn bij ${X} = ${fmt(x0)}`, typed: polyT([[a, 'x'], [b, '']]), ansHTML: `${V('y')} = ${lin(a, b)}`,
+      hints: [`De rc is ${V('f')}'(${fmt(x0)}) en het raakpunt is (${fmt(x0)}, ${V('f')}(${fmt(x0)})).`, `a = ${fmt(a)}, raakpunt ${P2(x0, y0)}`, `${fmt(y0)} = ${fmt(a)} · ${p(x0)} + b`],
+      sol: [{ eq: `${FD} = ${polyx(d)} → a = ${fmt(a)}` }, { eq: `raakpunt ${P2(x0, y0)}` }, { eq: `b = ${fmt(b)} → ${V('y')} = ${lin(a, b)}` }],
+      wrongs: [[polyT([[a, 'x'], [y0 + a * x0, '']]), 'De rc klopt. Let op het teken bij het berekenen van b.'], [polyT([[y0, 'x'], [b, '']]), `De rc is ${V('f')}'(${fmt(x0)}), niet ${V('f')}(${fmt(x0)}).`]] });
+  } },
+  lijn: { p: { 3: .5 }, make() {
+    let x1, x2; do { x1 = R(-6, 6); x2 = R(-6, 6); } while (x1 === x2);
+    const sl = new F(RN(-6, 6), R(1, 3)); if ((x2 - x1) % sl.d) x2 = x1 + sl.d * pick([1, -1]);
+    const y1 = R(-8, 8), y2 = y1 + num(sl.mul(x2 - x1)), b = new F(y1).sub(sl.mul(x1));
+    return Qe({ html: `A${P2(x1, y1)} en B${P2(x2, y2)}${YIS}`, label: 'Stel de formule op van de lijn door', typed: polyT([[sl, 'x'], [b, '']]), tip: `Typ bijvoorbeeld 2${X} + 3 of 2/3${X} ${M} 1`,
+      hints: ['Bereken eerst a = Δy / Δx.', `a = ${frF(sl)}`, `Vul punt A in om b te vinden: ${fmt(y1)} = ${frF(sl)} · ${p(x1)} + b`],
+      sol: [{ eq: `a = ${fr(fmt(y2 - y1), fmt(x2 - x1))} = ${frF(sl)}` }, { eq: `b = ${frF(b)}` }],
+      wrongs: [[polyT([[new F(sl.d, sl.n), 'x'], [new F(y1).sub(new F(sl.d, sl.n).mul(x1)), '']]), 'De rc is omgedraaid: het is Δy / Δx.']] });
+  } },
+  transf: { p: { 2: .5 }, make() {
+    const r = RN(-7, 7), u = RN(-7, 7), typed = `${facT(-r)}^2${u > 0 ? '+' : '-'}${Math.abs(u)}`;
+    return Qe({ html: `De grafiek van ${V('y')} = ${X2} wordt ${Math.abs(r)} naar ${r > 0 ? 'rechts' : 'links'} en ${Math.abs(u)} ${u > 0 ? 'omhoog' : 'omlaag'} geschoven.${YIS}`, txt: true, label: 'Geef de nieuwe formule', typed, ansHTML: `${V('y')} = (${lin(1, -r)})<sup>2</sup>${tail(u)}`, tip: `Typ bijvoorbeeld (${X} ${M} 3)<sup>2</sup> + 2. Een macht maak je met de toets ${X}<sup>□</sup>.`,
+      hints: [`${Math.abs(r)} naar ${r > 0 ? 'rechts' : 'links'}: vervang ${X} door (${lin(1, -r)}).`, `${Math.abs(u)} ${u > 0 ? 'omhoog' : 'omlaag'}: ${u > 0 ? 'tel' : 'trek'} ${Math.abs(u)} ${u > 0 ? 'op' : 'af'}.`, `De nieuwe top ligt bij (${fmt(r)}, ${fmt(u)}).`],
+      sol: [{ eq: `${V('y')} = (${lin(1, -r)})<sup>2</sup>${tail(u)}` }],
+      wrongs: [[`${facT(r)}^2${u > 0 ? '+' : '-'}${Math.abs(u)}`, `Naar ${r > 0 ? 'rechts' : 'links'} geeft ${r > 0 ? 'een min' : 'een plus'} binnen de haakjes.`], [`${facT(-r)}^2${u > 0 ? '-' : '+'}${Math.abs(u)}`, `${u > 0 ? 'Omhoog' : 'Omlaag'} betekent ${u > 0 ? 'plus' : 'min'} achteraan.`]] });
+  } },
+  loodr: { p: { 3: .5 }, make() {
+    const a1 = new F(RN(-6, 6), pick([1, 1, 2, 3])), b1 = RN(-8, 8), a2 = new F(-a1.d, a1.n), px = RN(-6, 6), py = R(-6, 6), b = new F(py).sub(a2.mul(px));
+    const lineH = `${V('y')} = ${a1.d === 1 ? lin(a1.n, b1) : `${frF(a1)}${X}${tail(b1)}`}`;
+    return Qe({ html: `${lineH}<div class="f">punt P${P2(px, py)}</div>${YIS}`, txt: true, label: 'Geef de formule van de lijn door P die loodrecht staat op deze lijn', typed: polyT([[a2, 'x'], [b, '']]), tip: `Typ bijvoorbeeld ${M}1/2${X} + 3`,
+      hints: ['Loodrecht: draai de rc om en wissel het teken.', `a = ${frF(a2)}`, `Vul P in: ${fmt(py)} = ${frF(a2)} · ${p(px)} + b`],
+      sol: [{ eq: `a = ${frF(a2)}` }, { eq: `b = ${frF(b)}` }],
+      wrongs: [[polyT([[a1, 'x'], [new F(py).sub(a1.mul(px)), '']]), 'Deze lijn is evenwijdig. Loodrecht: draai de rc om en wissel het teken.']] });
+  } },
+};
+for (const s of STATIONS) {
+  const v = EXPR_VARIANTS[s.id]; if (!v) continue;
+  const base = s.gen; s.gen = function (l) { return Math.random() < (v.p[l] || 0) ? v.make(l) : base.call(this, l); };
+  s.genExpr = l => v.make(l); s.exprLevels = Object.keys(v.p).map(Number);
+}
+
 const FUTURE = [
   ['l1', 1, 'Algebra', 'haakjes, ontbinden, abc-formule'],
   ['l2', 2, 'Functies en grafieken', 'lijnen, parabolen, verschuiven'],
@@ -2059,7 +2293,7 @@ const ICON = {
   arrowS: svgI('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>', 'ico-s'),
   del: svgI('<path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5"/><path d="M17.5 9.5l-5 5"/>'),
 };
-const KEYLABEL = { '⌫': 'Wis laatste teken', '/': 'Breukstreep', '−': 'Min', ',': 'Komma', 'C': 'Alles wissen', 'OK': 'Controleer antwoord' };
+const KEYLABEL = { 'x': 'x', '^': 'Macht, bijvoorbeeld x tot de 2', '(': 'Haakje openen', ')': 'Haakje sluiten', '+': 'Plus', '⌫': 'Wis laatste teken', '/': 'Breukstreep', '−': 'Min', ',': 'Komma', 'C': 'Alles wissen', 'OK': 'Controleer antwoord' };
 /* ============ Lijnen ============ */
 const LINES = [
   { n: 0, name: 'Basis', sub: 'de brug van VMBO naar HAVO 4', col: '#EE352E', intro: LINE0.intro },
@@ -2281,10 +2515,11 @@ practice() {
   <div class="qa"><div class="lbl">${q.label || (q.txt ? 'Opgave' : 'Reken uit')}</div>
     <div class="q ${q.txt ? 'txt' : ''}">${q.html}</div>
     ${tip ? `<div class="tip">${tip}</div>` : ''}
-    <div class="ans ${S.input ? '' : 'empty'} ${ansCls}" id="ans" role="status" aria-live="polite" aria-label="Jouw antwoord">${S.input.replace(/-/g, M)}</div></div>
+    <div class="ans ${S.input ? '' : 'empty'} ${ansCls}" id="ans" role="status" aria-live="polite" aria-label="Jouw antwoord"><span>${prettyInput(S.input)}</span></div></div>
   ${S.hints.map((h, i) => `<div class="hint"><span class="hl">Hint ${i + 1}</span><span>${h}</span></div>`).join('')}
   ${S.phase === 'ask' ? `
     ${S.mode !== 'sprint' ? `<div class="tools"><button data-a="hint" ${S.hints.length >= 3 ? 'disabled' : ''}>Hint ${S.hints.length}/3</button><button data-a="sheet">Uitleg</button><button data-a="pad">Kladblok</button></div>` : ''}
+    <div class="pad alg" role="group" aria-label="Algebra-toetsen">${['x', '^', '(', ')', '+'].map(k => `<button data-a="key" data-arg="${k}" class="op"${KEYLABEL[k] ? ` aria-label="${KEYLABEL[k]}"` : ''}>${k === 'x' ? '<i class="v">x</i>' : k === '^' ? '<span>x<sup>□</sup></span>' : k}</button>`).join('')}</div>
     <div class="pad" role="group" aria-label="Toetsenbord">${['7', '8', '9', '⌫', '4', '5', '6', '/', '1', '2', '3', '−', ',', '0', 'C', 'OK'].map(k => `<button data-a="key" data-arg="${k}" class="${k === 'OK' ? 'ok' : /[⌫\/−,C]/.test(k) ? 'op' : ''}"${KEYLABEL[k] ? ` aria-label="${KEYLABEL[k]}"` : ''}>${k === '⌫' ? `<span style="display:grid;place-items:center">${ICON.del}</span>` : k}</button>`).join('')}</div>` : feedbackView()}`;
 },
 ritpick() {
@@ -2506,10 +2741,10 @@ const ACT = {
     if (k === 'OK') return submit();
     if (k === '⌫') S.input = S.input.slice(0, -1);
     else if (k === 'C') S.input = '';
-    else if (S.input.length < 12) S.input += k === '−' ? '-' : k;
+    else if (S.input.length < 40) S.input += k === '−' ? '-' : k;
     S.flash = '';
     const el = document.getElementById('ans');
-    if (el) { el.textContent = S.input.replace(/-/g, M); el.className = 'ans' + (S.input ? '' : ' empty'); }
+    if (el) { el.innerHTML = `<span>${prettyInput(S.input)}</span>`; el.className = 'ans' + (S.input ? '' : ' empty'); }
   },
   hint() { if (S.hints.length < 3) { S.hints.push(S.q.hints[S.hints.length]); S.hintsUsed++; render(); } },
   pad() { padOpen(); },
@@ -2540,6 +2775,7 @@ document.addEventListener('keydown', e => {
     if (/^[0-9]$/.test(e.key)) ACT.key(e.key);
     else if (e.key === '-') ACT.key('−');
     else if (e.key === '/') { e.preventDefault(); ACT.key('/'); }
+    else if (/^[xX^()+*=y]$/.test(e.key)) { e.preventDefault(); ACT.key(e.key === 'X' ? 'x' : e.key); }
     else if (e.key === ',' || e.key === '.') ACT.key(',');
     else if (e.key === 'Backspace') ACT.key('⌫');
     else if (e.key === 'Enter') ACT.key('OK');
